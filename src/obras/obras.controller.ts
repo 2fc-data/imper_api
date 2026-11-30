@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -22,6 +23,8 @@ import {
   criarAtividadeSchema,
   criarEtapaSchema,
   listarObrasQuerySchema,
+  responderRevisaoSchema,
+  salvarCronogramaSchema,
 } from '../schemas/obras.js';
 import type {
   AtualizarAtividadeObraInput,
@@ -31,6 +34,8 @@ import type {
   CriarAtividadeInput,
   CriarEtapaInput,
   ListarObrasQueryInput,
+  ResponderRevisaoInput,
+  SalvarCronogramaInput,
 } from './dto/obras.dto.js';
 import type { SalvarPlanejamentoInput } from './dto/planejamento.dto.js';
 import { salvarPlanejamentoSchema } from './dto/planejamento.dto.js';
@@ -38,7 +43,7 @@ import { ObrasService } from './obras.service.js';
 import { PlanejamentoService } from './planejamento.service.js';
 
 interface RequestWithUser extends Request {
-  user: { id: number };
+  user: { id: number; papeis?: string[]; papel?: string };
 }
 
 @Controller('obras')
@@ -66,8 +71,11 @@ export class ObrasController {
 
   @Get(':id')
   @Permissions('ver_obras')
-  async detalhar(@Param('id') id: string) {
-    return this.obrasService.detalhar(Number(id));
+  async detalhar(@Param('id') id: string, @Req() req: RequestWithUser) {
+    return this.obrasService.detalhar(Number(id), {
+      userId: req.user.id,
+      papeis: req.user.papeis ?? (req.user.papel ? [req.user.papel] : []),
+    });
   }
 
   @Get(':id/comparacao')
@@ -158,6 +166,31 @@ export class ObrasController {
   @Permissions('aprovar_aditivo')
   async recusarAditivo(@Param('id') id: string, @Req() req: RequestWithUser) {
     return this.obrasService.recusarAditivo(Number(id), req.user.id);
+  }
+
+  @Put(':id/cronograma')
+  @Permissions('editar_obra')
+  async salvarCronograma(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(salvarCronogramaSchema))
+    dto: SalvarCronogramaInput,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.obrasService.salvarCronograma(Number(id), dto, [
+      ...(req.user.papeis ?? []),
+      ...(req.user.papel ? [req.user.papel] : []),
+    ]);
+  }
+
+  @Post('atividades/:id/revisao/responder')
+  @Permissions('editar_obra')
+  async responderRevisao(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(responderRevisaoSchema))
+    dto: ResponderRevisaoInput,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.obrasService.responderRevisao(id, req.user.id, dto);
   }
 
   @Get(':id/planejamento')

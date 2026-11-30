@@ -127,3 +127,31 @@ export const atualizarObraSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: 'Ao menos um campo deve ser fornecido',
   });
+
+export const salvarCronogramaSchema = z.object({
+  atividades: z
+    .array(
+      z.object({
+        atividadeId: z.string().min(1, 'atividadeId é obrigatório'),
+        dataPrevista: z
+          .union([
+            z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida'),
+            z.string().datetime({ offset: true, message: 'Data inválida' }),
+          ])
+          .nullable(),
+      }),
+    )
+    .min(1, 'Informe ao menos uma atividade'),
+});
+
+export type SalvarCronogramaInput = z.infer<typeof salvarCronogramaSchema>;
+
+export const responderRevisaoSchema = z.object({
+  resposta: z
+    .string()
+    .trim()
+    .max(1000, 'Resposta deve ter no máximo 1000 caracteres')
+    .optional(),
+});
+
+export type ResponderRevisaoInput = z.infer<typeof responderRevisaoSchema>;

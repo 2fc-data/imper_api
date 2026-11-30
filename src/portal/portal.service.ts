@@ -2,10 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { AgendamentoService } from '../agendamentos/agendamento.service.js';
 import { AtendimentoService } from '../atendimentos/atendimento.service.js';
 import { AppError } from '../lib/errors.js';
-import { notificarPapeis } from '../lib/notificacao.js';
+import { decorarAtividades, janelaEtapa } from '../lib/cronograma.js';
+import { notificarPapeis, notificarUsuarios } from '../lib/notificacao.js';
 import { OrcamentosService } from '../orcamentos/orcamentos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { AtualizarPerfilInput, AvaliarAtividadePortalInput } from '../schemas/portal.js';
+import type {
+  AtualizarPerfilInput,
+  AvaliarAtividadePortalInput,
+} from '../schemas/portal.js';
 
 @Injectable()
 export class PortalService {
@@ -154,10 +158,40 @@ export class PortalService {
             atividades: {
               include: {
                 execucoes: { include: { checklist: true, separacoes: true } },
+                avaliacoesColaborador: {
+                  where: { criadoPorId: userId },
+                  include: {
+                    colaborador: { select: { id: true, nome: true } },
+                  },
+                },
               },
             },
           },
         },
+      },
+    });
+    if (!obra) throw new AppError(404, 'Obra não encontrada');
+
+    const agora = new Date();
+    const etapas = obra.etapas.map((etapa) => {
+      const atividades = decorarAtividades(etapa.atividades, agora);
+      return { ...etapa, janela: janelaEtapa(atividades), atividades };
+    });
+
+    return { ...obra, etapas };
+  }
+
+  private async obraAcessivel(userId: number, obraId: number) {
+    const obra = await this.prisma.obra.findFirst({
+      where: {
+        id: obraId,
+        OR: [{ userId }, { acessos: { some: { userId, ativo: true } } }],
+      },
+      select: {
+        id: true,
+        codigo: true,
+        userId: true,
+        user: { select: { nome: true } },
       },
     });
     if (!obra) throw new AppError(404, 'Obra não encontrada');
@@ -208,6 +242,7 @@ export class PortalService {
 
     const agora = new Date();
     const precisaRefazer = data.nota <= 3;
+    let execucoesRevertidas = 0;
 
     // Atualiza a atividade
     const atividadeAtualizada = await this.prisma.$transaction(async (tx) => {
@@ -226,14 +261,22 @@ export class PortalService {
           where: { atividadeId },
           data: { status: 'REFAZER' },
         });
+      } else {
+        // Reavaliação com nota >= 4 dispensa o retrabalho
+        const revertidas = await tx.execucaoAtividade.updateMany({
+          where: { atividadeId, status: 'REFAZER' },
+          data: { status: 'CONCLUIDA' },
+        });
+        execucoesRevertidas = revertidas.count;
       }
 
       return ativ;
     });
 
+    const nomeCliente = obra.user?.nome || 'Cliente';
+
     // Se nota <= 3, dispara notificação para Admin e Supervisor de Obras
     if (precisaRefazer) {
-      const nomeCliente = obra.user?.nome || 'Cliente';
       const motivoTxt = data.comentario?.trim()
         ? ` Motivo: "${data.comentario.trim()}"`
         : '';
@@ -247,9 +290,184 @@ export class PortalService {
           obraId: obra.id,
         },
       );
+    } else if (execucoesRevertidas > 0) {
+      // Reavaliação positiva: informa que o retrabalho foi dispensado
+      const motivoTxt = data.comentario?.trim()
+        ? ` Comentário: "${data.comentario.trim()}"`
+        : '';
+      await notificarPapeis(
+        this.prisma,
+        ['ADMIN', 'ADMINISTRATIVO', 'SUPERVISOR', 'SUPERVISOR OBRAS'],
+        {
+          titulo: `Retrabalho dispensado (Nota ${data.nota}/5) — Obra ${obra.codigo}`,
+          mensagem: `${nomeCliente} reavaliou a atividade "${atividade.descricao}" com nota ${data.nota}/5. A atividade voltou para CONCLUIDA.${motivoTxt}`,
+          link: `/obras/${obra.id}`,
+          obraId: obra.id,
+        },
+      );
     }
 
     return atividadeAtualizada;
+  }
+
+  async listarColaboradoresAtividade(
+    userId: number,
+    obraId: number,
+    atividadeId: string,
+  ) {
+    await this.obraAcessivel(userId, obraId);
+
+    const atividade = await this.prisma.obraAtividade.findFirst({
+      where: { id: atividadeId, obraEtapa: { obraId } },
+      include: {
+        execucoes: {
+          select: {
+            status: true,
+            atribuidoAId: true,
+            atribuidoA: { select: { id: true, nome: true } },
+          },
+        },
+        avaliacoesColaborador: {
+          where: { criadoPorId: userId },
+          select: { colaboradorId: true, nota: true, atualizadoEm: true },
+        },
+      },
+    });
+    if (!atividade) throw new AppError(404, 'Atividade não encontrada na obra');
+
+    if (!atividade.execucoes.some((e) => e.status === 'CONCLUIDA')) {
+      throw new AppError(
+        400,
+        'Apenas atividades concluídas podem ter a equipe avaliada',
+      );
+    }
+
+    const colaboradores = new Map<
+      number,
+      {
+        colaboradorId: number;
+        nome: string;
+        nota: number | null;
+        avaliadoEm: Date | null;
+      }
+    >();
+
+    for (const execucao of atividade.execucoes) {
+      if (!execucao.atribuidoAId || !execucao.atribuidoA) continue;
+      const avaliacao = atividade.avaliacoesColaborador.find(
+        (a) => a.colaboradorId === execucao.atribuidoAId,
+      );
+      colaboradores.set(execucao.atribuidoAId, {
+        colaboradorId: execucao.atribuidoAId,
+        nome: execucao.atribuidoA.nome,
+        nota: avaliacao?.nota ?? null,
+        avaliadoEm: avaliacao?.atualizadoEm ?? null,
+      });
+    }
+
+    return { colaboradores: [...colaboradores.values()] };
+  }
+
+  async avaliarColaborador(
+    userId: number,
+    obraId: number,
+    atividadeId: string,
+    colaboradorId: number,
+    nota: number,
+  ) {
+    await this.obraAcessivel(userId, obraId);
+
+    const atividade = await this.prisma.obraAtividade.findFirst({
+      where: { id: atividadeId, obraEtapa: { obraId } },
+      select: {
+        id: true,
+        execucoes: { select: { status: true, atribuidoAId: true } },
+      },
+    });
+    if (!atividade) throw new AppError(404, 'Atividade não encontrada na obra');
+
+    if (!atividade.execucoes.some((e) => e.status === 'CONCLUIDA')) {
+      throw new AppError(
+        400,
+        'Apenas atividades concluídas podem ter a equipe avaliada',
+      );
+    }
+
+    const elegivel = atividade.execucoes.some(
+      (e) => e.atribuidoAId === colaboradorId,
+    );
+    if (!elegivel) {
+      throw new AppError(
+        400,
+        'Colaborador não está vinculado a esta atividade',
+      );
+    }
+
+    return this.prisma.avaliacaoColaborador.upsert({
+      where: {
+        atividadeId_colaboradorId: {
+          atividadeId,
+          colaboradorId,
+        },
+      },
+      create: {
+        atividadeId,
+        colaboradorId,
+        nota,
+        criadoPorId: userId,
+      },
+      update: {
+        nota,
+        criadoPorId: userId,
+      },
+    });
+  }
+
+  async solicitarRevisao(
+    userId: number,
+    obraId: number,
+    atividadeId: string,
+    motivo: string,
+  ) {
+    const obra = await this.obraAcessivel(userId, obraId);
+
+    const atividade = await this.prisma.obraAtividade.findFirst({
+      where: { id: atividadeId, obraEtapa: { obraId } },
+      include: { execucoes: { select: { status: true } } },
+    });
+    if (!atividade) throw new AppError(404, 'Atividade não encontrada na obra');
+
+    if (!atividade.execucoes.some((e) => e.status === 'CONCLUIDA')) {
+      throw new AppError(
+        400,
+        'Apenas atividades concluídas podem ter revisão solicitada',
+      );
+    }
+
+    if (atividade.revisaoSolicitada) {
+      throw new AppError(409, 'Revisão já solicitada e aguardando resposta');
+    }
+
+    const agora = new Date();
+    const atualizada = await this.prisma.obraAtividade.update({
+      where: { id: atividadeId },
+      data: {
+        revisaoSolicitada: true,
+        revisaoMotivo: motivo.trim(),
+        revisaoSolicitadaEm: agora,
+        revisaoSolicitadaPorId: userId,
+      },
+    });
+
+    const nomeCliente = obra.user?.nome || 'Cliente';
+    await notificarPapeis(this.prisma, ['ADMIN', 'SUPERVISOR OBRAS'], {
+      titulo: `Revisão solicitada — Obra ${obra.codigo}`,
+      mensagem: `${nomeCliente} solicitou revisão da atividade "${atividade.descricao}". Motivo: "${motivo.trim()}"`,
+      link: `/obras/${obra.id}`,
+      obraId: obra.id,
+    });
+
+    return atualizada;
   }
 
   async atualizarPerfil(userId: number, data: AtualizarPerfilInput) {

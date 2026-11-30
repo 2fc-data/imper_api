@@ -7,6 +7,8 @@ import type {
   criarAtividadeSchema,
   criarEtapaSchema,
   listarObrasQuerySchema,
+  responderRevisaoSchema,
+  salvarCronogramaSchema,
 } from '../../schemas/obras.js';
 
 export type ListarObrasQueryInput = z.infer<typeof listarObrasQuerySchema>;
@@ -18,3 +20,5 @@ export type AtualizarAtividadeObraInput = z.infer<
 >;
 export type CriarAditivoInput = z.infer<typeof criarAditivoSchema>;
 export type AtualizarObraInput = z.infer<typeof atualizarObraSchema>;
+export type SalvarCronogramaInput = z.infer<typeof salvarCronogramaSchema>;
+export type ResponderRevisaoInput = z.infer<typeof responderRevisaoSchema>;

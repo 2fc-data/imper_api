@@ -44,6 +44,8 @@ model User {
   atendimentos                   Atendimento[]           @relation("AtendimentoAtendente")
   atendimentosUser               Atendimento[]           @relation("AtendimentoUser")
   atendimentosLog                AtendimentoLog[]        @relation("AtendimentoLogAtendente")
+  avaliacoesColaboradores       AvaliacaoColaborador[]  @relation("AvaliacaoColaborador")
+  avaliacoesCriadores            AvaliacaoColaborador[]  @relation("AvaliacaoCriador")
   checklistAtividades            ChecklistAtividade[]
   comprasAprovadas               Compra[]                @relation("CompraAprovador")
   comprasCriadas                 Compra[]                @relation("CompraCriador")
@@ -1567,6 +1569,14 @@ model ObraAtividade {
   avaliacaoCliente    Int?
   comentarioAvaliacao String?                 @db.VarChar(1000)
   avaliadoEm          DateTime?
+  dataPrevista        DateTime?
+  revisaoSolicitada   Boolean                 @default(false)
+  revisaoMotivo       String?                 @db.VarChar(1000)
+  revisaoSolicitadaEm DateTime?
+  revisaoSolicitadaPorId Int?
+  revisaoRespondidaPorId Int?
+  revisaoRespondidaEm DateTime?
+  revisaoResposta      String?                 @db.VarChar(1000)
   createdAt           DateTime                @default(now())
   updatedAt           DateTime                @updatedAt
   obraEtapa           ObraEtapa               @relation(fields: [obraEtapaId], references: [id], onDelete: Cascade)
@@ -1577,6 +1587,7 @@ model ObraAtividade {
   caracteristica      Caracteristica?         @relation(fields: [caracteristicaId], references: [id])
   materiais           ObraAtividadeMaterial[]
   execucoes           ExecucaoAtividade[]
+  avaliacoesColaborador AvaliacaoColaborador[]
 
   @@index([obraEtapaId])
   @@index([aditivoId])
@@ -1594,6 +1605,23 @@ model ObraAtividadeMaterial {
 
   @@index([obraAtividadeId])
   @@map("obras_atividades_materiais")
+}
+
+model AvaliacaoColaborador {
+  id            String   @id @default(cuid())
+  atividadeId   String
+  colaboradorId Int
+  nota          Int
+  criadoPorId   Int
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+  atividade     ObraAtividade @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  colaborador   User     @relation("AvaliacaoColaborador", fields: [colaboradorId], references: [id])
+  criadoPor     User     @relation("AvaliacaoCriador", fields: [criadoPorId], references: [id])
+
+  @@unique([atividadeId, colaboradorId])
+  @@index([colaboradorId])
+  @@map("avaliacoes_colaborador")
 }
 
 // ---------- Frota (veículos) ----------

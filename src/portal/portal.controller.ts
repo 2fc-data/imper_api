@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { Portal } from '../auth/decorators/portal.decorator.js';
@@ -17,8 +18,12 @@ import {
   atualizarPerfilSchema,
   type AvaliarAtividadePortalInput,
   avaliarAtividadePortalSchema,
+  type AvaliarColaboradorPortalInput,
+  avaliarColaboradorPortalSchema,
   type RecusarOrcamentoPortalInput,
   recusarOrcamentoPortalSchema,
+  type SolicitarRevisaoPortalInput,
+  solicitarRevisaoPortalSchema,
 } from '../schemas/portal.js';
 import { PortalService } from './portal.service.js';
 
@@ -112,6 +117,53 @@ export class PortalController {
       this.parseId(obraId, 'Obra não encontrada'),
       atividadeId,
       data,
+    );
+  }
+
+  @Get('obras/:obraId/atividades/:atividadeId/colaboradores')
+  listarColaboradoresAtividade(
+    @CurrentUser() user: UsuarioReq,
+    @Param('obraId') obraId: string,
+    @Param('atividadeId') atividadeId: string,
+  ) {
+    return this.portal.listarColaboradoresAtividade(
+      user.id,
+      this.parseId(obraId, 'Obra não encontrada'),
+      atividadeId,
+    );
+  }
+
+  @Put('obras/:obraId/atividades/:atividadeId/colaboradores/:colaboradorId')
+  avaliarColaborador(
+    @CurrentUser() user: UsuarioReq,
+    @Param('obraId') obraId: string,
+    @Param('atividadeId') atividadeId: string,
+    @Param('colaboradorId') colaboradorId: string,
+    @Body(new ZodValidationPipe(avaliarColaboradorPortalSchema))
+    data: AvaliarColaboradorPortalInput,
+  ) {
+    return this.portal.avaliarColaborador(
+      user.id,
+      this.parseId(obraId, 'Obra não encontrada'),
+      atividadeId,
+      this.parseId(colaboradorId, 'Colaborador não encontrado'),
+      data.nota,
+    );
+  }
+
+  @Post('obras/:obraId/atividades/:atividadeId/revisao')
+  solicitarRevisao(
+    @CurrentUser() user: UsuarioReq,
+    @Param('obraId') obraId: string,
+    @Param('atividadeId') atividadeId: string,
+    @Body(new ZodValidationPipe(solicitarRevisaoPortalSchema))
+    data: SolicitarRevisaoPortalInput,
+  ) {
+    return this.portal.solicitarRevisao(
+      user.id,
+      this.parseId(obraId, 'Obra não encontrada'),
+      atividadeId,
+      data.motivo,
     );
   }
 

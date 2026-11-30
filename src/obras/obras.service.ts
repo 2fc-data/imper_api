@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { StatusObra } from '@prisma/client';
 import { AppError } from '../lib/errors.js';
+import { decorarAtividades, janelaEtapa } from '../lib/cronograma.js';
+import { notificarUsuarios } from '../lib/notificacao.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   AtualizarAtividadeObraInput,
@@ -11,7 +13,14 @@ import type {
   CriarAtividadeInput,
   CriarEtapaInput,
   ListarObrasQueryInput,
+  ResponderRevisaoInput,
+  SalvarCronogramaInput,
 } from './dto/obras.dto.js';
+
+interface ViewerObra {
+  userId?: number;
+  papeis?: string[];
+}
 
 @Injectable()
 export class ObrasService {
@@ -64,7 +73,7 @@ export class ObrasService {
     return { obras };
   }
 
-  async detalhar(id: number) {
+  async detalhar(id: number, viewer?: ViewerObra) {
     const obra = await this.prisma.obra.findUnique({
       where: { id },
       include: {
@@ -102,6 +111,11 @@ export class ObrasService {
                     separacoes: { include: { itens: true } },
                   },
                 },
+                avaliacoesColaborador: {
+                  include: {
+                    colaborador: { select: { id: true, nome: true } },
+                  },
+                },
               },
             },
           },
@@ -114,11 +128,87 @@ export class ObrasService {
     });
 
     if (!obra) throw new AppError(404, 'Obra não encontrada');
-    return { obra };
+
+    const papeis = viewer?.papeis ?? [];
+    const somenteSupervisor =
+      papeis.length > 0 &&
+      papeis.every((p) => p === 'SUPERVISOR' || p === 'SUPERVISOR OBRAS');
+    const cliente =
+      viewer?.userId !== undefined &&
+      papeis.length > 0 &&
+      papeis.every((p) => p === 'CLIENTE');
+
+    const agora = new Date();
+    const etapas = obra.etapas.map((etapa) => {
+      const atividades = decorarAtividades(
+        etapa.atividades.map((atividade) => {
+          const { avaliacoesColaborador, ...resto } = atividade;
+          if (somenteSupervisor) return resto;
+          const visiveis = cliente
+            ? avaliacoesColaborador.filter(
+                (a) => a.criadoPorId === viewer?.userId,
+              )
+            : avaliacoesColaborador;
+          return { ...resto, avaliacoesColaborador: visiveis };
+        }),
+        agora,
+      );
+      return { ...etapa, janela: janelaEtapa(atividades), atividades };
+    });
+
+    let avaliacoesColaboradorResumo:
+      | Array<{
+          colaboradorId: number;
+          nome: string;
+          media: number;
+          total: number;
+        }>
+      | undefined;
+
+    if (!cliente && !somenteSupervisor) {
+      const acumulado = new Map<
+        number,
+        { colaboradorId: number; nome: string; soma: number; total: number }
+      >();
+      for (const etapa of obra.etapas) {
+        for (const atividade of etapa.atividades) {
+          for (const avaliacao of atividade.avaliacoesColaborador) {
+            const atual = acumulado.get(avaliacao.colaboradorId) ?? {
+              colaboradorId: avaliacao.colaboradorId,
+              nome: avaliacao.colaborador.nome,
+              soma: 0,
+              total: 0,
+            };
+            atual.soma += avaliacao.nota;
+            atual.total += 1;
+            acumulado.set(avaliacao.colaboradorId, atual);
+          }
+        }
+      }
+      avaliacoesColaboradorResumo = [...acumulado.values()].map((item) => ({
+        colaboradorId: item.colaboradorId,
+        nome: item.nome,
+        media: Number((item.soma / item.total).toFixed(2)),
+        total: item.total,
+      }));
+    }
+
+    return {
+      obra: {
+        ...obra,
+        etapas,
+        ...(avaliacoesColaboradorResumo
+          ? { avaliacoesColaboradorResumo }
+          : {}),
+      },
+    };
   }
 
   async detalharParaCliente(clienteId: number, id: number) {
-    const { obra } = await this.detalhar(id);
+    const { obra } = await this.detalhar(id, {
+      userId: clienteId,
+      papeis: ['CLIENTE'],
+    });
     if (obra.userId !== clienteId) {
       throw new AppError(403, 'Acesso negado a esta obra');
     }
@@ -434,5 +524,101 @@ export class ObrasService {
       },
     });
     return { aditivo: recusado };
+  }
+
+  async salvarCronograma(
+    obraId: number,
+    data: SalvarCronogramaInput,
+    papeis: string[],
+  ) {
+    const podeEditar = papeis.some(
+      (p) => p === 'ADMIN' || p === 'ADMINISTRATIVO',
+    );
+    if (!podeEditar) {
+      throw new AppError(
+        403,
+        'Apenas administradores podem definir o cronograma',
+      );
+    }
+
+    const obra = await this.prisma.obra.findUnique({
+      where: { id: obraId },
+      select: { id: true },
+    });
+    if (!obra) throw new AppError(404, 'Obra não encontrada');
+
+    // Última data informada vence em caso de duplicidade
+    const porAtividade = new Map<string, string | null>();
+    for (const item of data.atividades) {
+      porAtividade.set(item.atividadeId, item.dataPrevista);
+    }
+    const ids = [...porAtividade.keys()];
+
+    const existentes = await this.prisma.obraAtividade.findMany({
+      where: { id: { in: ids }, obraEtapa: { obraId } },
+      select: { id: true },
+    });
+    if (existentes.length !== ids.length) {
+      throw new AppError(400, 'Atividade não pertence a esta obra');
+    }
+
+    await this.prisma.$transaction(
+      ids.map((atividadeId) => {
+        const dataPrevista = porAtividade.get(atividadeId);
+        return this.prisma.obraAtividade.update({
+          where: { id: atividadeId },
+          data: { dataPrevista: dataPrevista ? new Date(dataPrevista) : null },
+        });
+      }),
+    );
+
+    return { atualizadas: ids.length };
+  }
+
+  async responderRevisao(
+    atividadeId: string,
+    userId: number,
+    data: ResponderRevisaoInput,
+  ) {
+    const atividade = await this.prisma.obraAtividade.findUnique({
+      where: { id: atividadeId },
+      include: {
+        obraEtapa: {
+          select: {
+            obraId: true,
+            obra: { select: { id: true, codigo: true, userId: true } },
+          },
+        },
+      },
+    });
+    if (!atividade) throw new AppError(404, 'Atividade não encontrada');
+    if (!atividade.revisaoSolicitada) {
+      throw new AppError(400, 'Não há revisão pendente para esta atividade');
+    }
+
+    const agora = new Date();
+    const resposta = data.resposta?.trim() || null;
+    const atualizada = await this.prisma.obraAtividade.update({
+      where: { id: atividadeId },
+      data: {
+        revisaoSolicitada: false,
+        revisaoRespondidaPorId: userId,
+        revisaoRespondidaEm: agora,
+        revisaoResposta: resposta,
+      },
+    });
+
+    const obra = atividade.obraEtapa.obra;
+    if (obra.userId) {
+      const sufixo = resposta ? ` Mensagem: "${resposta}"` : '';
+      await notificarUsuarios(this.prisma, [obra.userId], {
+        titulo: `Revisão respondida — Obra ${obra.codigo}`,
+        mensagem: `Sua solicitação de revisão da atividade "${atividade.descricao}" foi respondida.${sufixo}`,
+        link: `/portal/obras/${obra.id}`,
+        obraId: obra.id,
+      });
+    }
+
+    return atualizada;
   }
 }

@@ -15,7 +15,7 @@ const mockOrcamentos = {
   aprovar: vi.fn(),
   recusar: vi.fn(),
 };
-const mockPrisma = {
+const mockPrisma: any = {
   user: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),
@@ -26,10 +26,29 @@ const mockPrisma = {
     findMany: vi.fn(),
     findFirst: vi.fn(),
   },
+  obraAtividade: {
+    findFirst: vi.fn(),
+    update: vi.fn(),
+  },
+  execucaoAtividade: {
+    updateMany: vi.fn(),
+  },
+  avaliacaoColaborador: {
+    upsert: vi.fn(),
+  },
+  papelRbac: {
+    findMany: vi.fn(),
+  },
+  usuarioPapel: {
+    findMany: vi.fn(),
+  },
   notificacao: {
     createMany: vi.fn(),
   },
 };
+mockPrisma.$transaction = vi.fn(async (fn: (tx: typeof mockPrisma) => unknown) =>
+  fn(mockPrisma),
+);
 
 function criarService() {
   return new PortalService(
@@ -83,7 +102,7 @@ describe('PortalService', () => {
     });
 
     it('detalharObra → prisma.obra.findFirst com escopo do usuário', async () => {
-      mockPrisma.obra.findFirst.mockResolvedValue({ id: 10 });
+      mockPrisma.obra.findFirst.mockResolvedValue({ id: 10, etapas: [] });
       const res = await criarService().detalharObra(7, 10);
       expect(mockPrisma.obra.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -96,7 +115,7 @@ describe('PortalService', () => {
           },
         }),
       );
-      expect(res).toEqual({ id: 10 });
+      expect(res).toEqual({ id: 10, etapas: [] });
     });
 
     it('detalharObra lança 404 quando obra não encontrada', async () => {
@@ -320,6 +339,249 @@ describe('PortalService', () => {
           }),
         ],
       });
+    });
+  });
+
+  describe('avaliação da atividade — reavaliação', () => {
+    function prepararCenario(status = 'CONCLUIDA') {
+      mockPrisma.obra.findFirst.mockResolvedValue({
+        id: 5,
+        codigo: 'OBR-5',
+        user: { nome: 'Ana' },
+      });
+      mockPrisma.obraAtividade.findFirst.mockResolvedValue({
+        id: 'ativ-1',
+        descricao: 'Pintura',
+        execucoes: [{ status }],
+      });
+      mockPrisma.obraAtividade.update.mockResolvedValue({
+        id: 'ativ-1',
+        avaliacaoCliente: 2,
+      });
+      mockPrisma.papelRbac.findMany.mockResolvedValue([{ id: 1 }]);
+      mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 9 }]);
+      mockPrisma.notificacao.createMany.mockResolvedValue({ count: 1 });
+    }
+
+    it('nota ≤ 3 coloca execução em REFAZER e notifica', async () => {
+      prepararCenario();
+      mockPrisma.execucaoAtividade.updateMany.mockResolvedValue({ count: 1 });
+
+      await criarService().avaliarAtividade(7, 5, 'ativ-1', {
+        nota: 2,
+        comentario: 'Ficou ruim',
+      });
+
+      expect(mockPrisma.execucaoAtividade.updateMany).toHaveBeenCalledWith({
+        where: { atividadeId: 'ativ-1' },
+        data: { status: 'REFAZER' },
+      });
+      expect(mockPrisma.notificacao.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            userId: 9,
+            titulo: expect.stringContaining('precisa ser refeita'),
+          }),
+        ],
+      });
+    });
+
+    it('nota ≥ 4 reverte REFAZER → CONCLUIDA e notifica', async () => {
+      prepararCenario();
+      mockPrisma.execucaoAtividade.updateMany.mockResolvedValue({ count: 1 });
+
+      await criarService().avaliarAtividade(7, 5, 'ativ-1', { nota: 4 });
+
+      expect(mockPrisma.execucaoAtividade.updateMany).toHaveBeenCalledWith({
+        where: { atividadeId: 'ativ-1', status: 'REFAZER' },
+        data: { status: 'CONCLUIDA' },
+      });
+      expect(mockPrisma.notificacao.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            userId: 9,
+            titulo: expect.stringContaining('Retrabalho dispensado'),
+          }),
+        ],
+      });
+    });
+
+    it('nota ≥ 4 sem execução em REFAZER não notifica', async () => {
+      prepararCenario();
+      mockPrisma.execucaoAtividade.updateMany.mockResolvedValue({ count: 0 });
+
+      await criarService().avaliarAtividade(7, 5, 'ativ-1', { nota: 5 });
+
+      expect(mockPrisma.notificacao.createMany).not.toHaveBeenCalled();
+    });
+
+    it('rejeita avaliação sem execução concluída', async () => {
+      prepararCenario('EM_ANDAMENTO');
+
+      await expect(
+        criarService().avaliarAtividade(7, 5, 'ativ-1', { nota: 5 }),
+      ).rejects.toThrow(
+        'Apenas atividades concluídas podem ser avaliadas pelo cliente',
+      );
+    });
+  });
+
+  describe('avaliação de colaboradores', () => {
+    it('lista colaboradores elegíveis com a nota do cliente', async () => {
+      mockPrisma.obra.findFirst.mockResolvedValue({ id: 5, codigo: 'OBR-5' });
+      const avaliadoEm = new Date('2026-11-28T12:00:00Z');
+      mockPrisma.obraAtividade.findFirst.mockResolvedValue({
+        id: 'ativ-1',
+        execucoes: [
+          {
+            status: 'CONCLUIDA',
+            atribuidoAId: 3,
+            atribuidoA: { id: 3, nome: 'Beto' },
+          },
+          {
+            status: 'CONCLUIDA',
+            atribuidoAId: 3,
+            atribuidoA: { id: 3, nome: 'Beto' },
+          },
+        ],
+        avaliacoesColaborador: [
+          { colaboradorId: 3, nota: 4, atualizadoEm: avaliadoEm },
+        ],
+      });
+
+      const res = await criarService().listarColaboradoresAtividade(
+        7,
+        5,
+        'ativ-1',
+      );
+
+      expect(res.colaboradores).toEqual([
+        {
+          colaboradorId: 3,
+          nome: 'Beto',
+          nota: 4,
+          avaliadoEm,
+        },
+      ]);
+    });
+
+    it('bloqueia listagem sem execução concluída', async () => {
+      mockPrisma.obra.findFirst.mockResolvedValue({ id: 5, codigo: 'OBR-5' });
+      mockPrisma.obraAtividade.findFirst.mockResolvedValue({
+        id: 'ativ-1',
+        execucoes: [{ status: 'EM_ANDAMENTO', atribuidoAId: 3 }],
+        avaliacoesColaborador: [],
+      });
+
+      await expect(
+        criarService().listarColaboradoresAtividade(7, 5, 'ativ-1'),
+      ).rejects.toThrow(
+        'Apenas atividades concluídas podem ter a equipe avaliada',
+      );
+    });
+
+    it('faz upsert da nota do colaborador elegível', async () => {
+      mockPrisma.obra.findFirst.mockResolvedValue({ id: 5, codigo: 'OBR-5' });
+      mockPrisma.obraAtividade.findFirst.mockResolvedValue({
+        id: 'ativ-1',
+        execucoes: [{ status: 'CONCLUIDA', atribuidoAId: 3 }],
+      });
+      mockPrisma.avaliacaoColaborador.upsert.mockResolvedValue({
+        id: 'av-1',
+        nota: 5,
+      });
+
+      await criarService().avaliarColaborador(7, 5, 'ativ-1', 3, 5);
+
+      expect(mockPrisma.avaliacaoColaborador.upsert).toHaveBeenCalledWith({
+        where: {
+          atividadeId_colaboradorId: { atividadeId: 'ativ-1', colaboradorId: 3 },
+        },
+        create: {
+          atividadeId: 'ativ-1',
+          colaboradorId: 3,
+          nota: 5,
+          criadoPorId: 7,
+        },
+        update: { nota: 5, criadoPorId: 7 },
+      });
+    });
+
+    it('rejeita colaborador não vinculado à atividade', async () => {
+      mockPrisma.obra.findFirst.mockResolvedValue({ id: 5, codigo: 'OBR-5' });
+      mockPrisma.obraAtividade.findFirst.mockResolvedValue({
+        id: 'ativ-1',
+        execucoes: [{ status: 'CONCLUIDA', atribuidoAId: 3 }],
+      });
+
+      await expect(
+        criarService().avaliarColaborador(7, 5, 'ativ-1', 99, 5),
+      ).rejects.toThrow('Colaborador não está vinculado a esta atividade');
+    });
+  });
+
+  describe('solicitação de revisão', () => {
+    function prepararCenario(overrides: Record<string, unknown> = {}) {
+      mockPrisma.obra.findFirst.mockResolvedValue({
+        id: 5,
+        codigo: 'OBR-5',
+        user: { nome: 'Ana' },
+      });
+      mockPrisma.obraAtividade.findFirst.mockResolvedValue({
+        id: 'ativ-1',
+        descricao: 'Pintura',
+        revisaoSolicitada: false,
+        execucoes: [{ status: 'CONCLUIDA' }],
+        ...overrides,
+      });
+      mockPrisma.obraAtividade.update.mockResolvedValue({
+        id: 'ativ-1',
+        revisaoSolicitada: true,
+      });
+      mockPrisma.papelRbac.findMany.mockResolvedValue([{ id: 1 }]);
+      mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 9 }]);
+      mockPrisma.notificacao.createMany.mockResolvedValue({ count: 1 });
+    }
+
+    it('marca a revisão e notifica Admin/Supervisor', async () => {
+      prepararCenario();
+
+      await criarService().solicitarRevisao(7, 5, 'ativ-1', 'Acabamento ruim');
+
+      expect(mockPrisma.obraAtividade.update).toHaveBeenCalledWith({
+        where: { id: 'ativ-1' },
+        data: expect.objectContaining({
+          revisaoSolicitada: true,
+          revisaoMotivo: 'Acabamento ruim',
+          revisaoSolicitadaPorId: 7,
+        }),
+      });
+      expect(mockPrisma.notificacao.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            userId: 9,
+            titulo: expect.stringContaining('Revisão solicitada'),
+          }),
+        ],
+      });
+    });
+
+    it('409 ao re-solicitar revisão já aberta', async () => {
+      prepararCenario({ revisaoSolicitada: true });
+
+      await expect(
+        criarService().solicitarRevisao(7, 5, 'ativ-1', 'Outro motivo'),
+      ).rejects.toThrow('Revisão já solicitada e aguardando resposta');
+    });
+
+    it('400 sem execução concluída', async () => {
+      prepararCenario({ execucoes: [{ status: 'EM_ANDAMENTO' }] });
+
+      await expect(
+        criarService().solicitarRevisao(7, 5, 'ativ-1', 'Motivo válido'),
+      ).rejects.toThrow(
+        'Apenas atividades concluídas podem ter revisão solicitada',
+      );
     });
   });
 });

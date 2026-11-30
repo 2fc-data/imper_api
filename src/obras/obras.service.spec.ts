@@ -22,13 +22,24 @@ const mockPrisma = {
   },
   obraAtividade: {
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
   },
   aditivoObra: {
     create: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
   },
-  $transaction: vi.fn(async (fn: (tx: typeof mockTx) => unknown) => fn(mockTx)),
+  notificacao: {
+    createMany: vi.fn(),
+  },
+  $transaction: vi.fn(
+    async (
+      arg: ((tx: typeof mockTx) => unknown) | Promise<unknown>[],
+    ) =>
+      typeof arg === 'function' ? arg(mockTx) : Promise.all(arg),
+  ),
 };
 
 describe('ObrasService', () => {
@@ -197,6 +208,141 @@ describe('ObrasService', () => {
 
       const result = await service.recusarAditivo(1, 2);
       expect(result.aditivo.status).toBe('RECUSADO');
+    });
+  });
+
+  describe('salvarCronograma', () => {
+    it('bloqueia quem não é ADMIN/ADMINISTRATIVO', async () => {
+      await expect(
+        service.salvarCronograma(
+          1,
+          { atividades: [{ atividadeId: 'a1', dataPrevista: '2026-12-01' }] },
+          ['SUPERVISOR OBRAS'],
+        ),
+      ).rejects.toThrow(
+        'Apenas administradores podem definir o cronograma',
+      );
+    });
+
+    it('lança 404 quando a obra não existe', async () => {
+      mockPrisma.obra.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.salvarCronograma(
+          1,
+          { atividades: [{ atividadeId: 'a1', dataPrevista: null }] },
+          ['ADMIN'],
+        ),
+      ).rejects.toThrow('Obra não encontrada');
+    });
+
+    it('rejeita atividade que não pertence à obra', async () => {
+      mockPrisma.obra.findUnique.mockResolvedValue({ id: 1 });
+      mockPrisma.obraAtividade.findMany.mockResolvedValue([{ id: 'a1' }]);
+
+      await expect(
+        service.salvarCronograma(
+          1,
+          {
+            atividades: [
+              { atividadeId: 'a1', dataPrevista: '2026-12-01' },
+              { atividadeId: 'a2', dataPrevista: '2026-12-02' },
+            ],
+          },
+          ['ADMIN'],
+        ),
+      ).rejects.toThrow('Atividade não pertence a esta obra');
+    });
+
+    it('atualiza as datas previstas em lote', async () => {
+      mockPrisma.obra.findUnique.mockResolvedValue({ id: 1 });
+      mockPrisma.obraAtividade.findMany.mockResolvedValue([
+        { id: 'a1' },
+        { id: 'a2' },
+      ]);
+      mockPrisma.obraAtividade.update.mockResolvedValue({});
+
+      const result = await service.salvarCronograma(
+        1,
+        {
+          atividades: [
+            { atividadeId: 'a1', dataPrevista: '2026-12-01' },
+            { atividadeId: 'a2', dataPrevista: null },
+          ],
+        },
+        ['ADMINISTRATIVO'],
+      );
+
+      expect(result).toEqual({ atualizadas: 2 });
+      expect(mockPrisma.obraAtividade.update).toHaveBeenCalledWith({
+        where: { id: 'a1' },
+        data: { dataPrevista: new Date('2026-12-01') },
+      });
+      expect(mockPrisma.obraAtividade.update).toHaveBeenCalledWith({
+        where: { id: 'a2' },
+        data: { dataPrevista: null },
+      });
+    });
+  });
+
+  describe('responderRevisao', () => {
+    it('lança 404 quando a atividade não existe', async () => {
+      mockPrisma.obraAtividade.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.responderRevisao('a1', 2, {}),
+      ).rejects.toThrow('Atividade não encontrada');
+    });
+
+    it('lança 400 quando não há revisão pendente', async () => {
+      mockPrisma.obraAtividade.findUnique.mockResolvedValue({
+        id: 'a1',
+        revisaoSolicitada: false,
+      });
+
+      await expect(
+        service.responderRevisao('a1', 2, {}),
+      ).rejects.toThrow('Não há revisão pendente para esta atividade');
+    });
+
+    it('responde a revisão, limpa o flag e notifica o cliente', async () => {
+      mockPrisma.obraAtividade.findUnique.mockResolvedValue({
+        id: 'a1',
+        descricao: 'Pintura',
+        revisaoSolicitada: true,
+        obraEtapa: {
+          obraId: 10,
+          obra: { id: 10, codigo: 'OBR-010', userId: 7 },
+        },
+      });
+      mockPrisma.obraAtividade.update.mockResolvedValue({
+        id: 'a1',
+        revisaoSolicitada: false,
+      });
+      mockPrisma.notificacao.createMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.responderRevisao('a1', 2, {
+        resposta: 'Ajustado',
+      });
+
+      expect(result.revisaoSolicitada).toBe(false);
+      expect(mockPrisma.obraAtividade.update).toHaveBeenCalledWith({
+        where: { id: 'a1' },
+        data: expect.objectContaining({
+          revisaoSolicitada: false,
+          revisaoRespondidaPorId: 2,
+          revisaoResposta: 'Ajustado',
+        }),
+      });
+      expect(mockPrisma.notificacao.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            userId: 7,
+            titulo: expect.stringContaining('Revisão respondida'),
+            obraId: 10,
+          }),
+        ],
+      });
     });
   });
 });
