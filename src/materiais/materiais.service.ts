@@ -71,6 +71,7 @@ export class MateriaisService {
       labelSingular: 'Cor',
       duplicateMessage: () => 'Cor já cadastrada',
       tipoInsumo: 'MATERIAL',
+      relacaoTipos: true,
     });
     this.unidadesMedida = this.lookup.criarCrud(this.prisma.unidadeMedida, {
       labelSingular: 'Unidade de medida',
@@ -227,9 +228,11 @@ export class MateriaisService {
 
     return itens.map((m) => {
       const totalConferido =
-        m.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ?? 0;
+        m.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ??
+        0;
       const estoqueAtual =
-        (m.quantidadeMinima != null ? Number(m.quantidadeMinima) : 0) + totalConferido;
+        (m.quantidadeMinima != null ? Number(m.quantidadeMinima) : 0) +
+        totalConferido;
       return {
         ...m,
         totalConferido,
@@ -263,7 +266,7 @@ export class MateriaisService {
         orderBy: { nome: 'asc' },
       }),
       this.prisma.cor.findMany({
-        where: { ativo: true, tipoInsumo: 'MATERIAL' },
+        where: { ativo: true, tipos: { some: { tipoInsumo: 'MATERIAL' } } },
         orderBy: { nome: 'asc' },
       }),
       this.prisma.unidadeMedida.findMany({
@@ -346,9 +349,14 @@ export class MateriaisService {
 
     if (!material) return null;
     const totalConferido =
-      material.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ?? 0;
+      material.itensListaCompra?.reduce(
+        (acc, i) => acc + Number(i.quantidade),
+        0,
+      ) ?? 0;
     const estoqueAtual =
-      (material.quantidadeMinima != null ? Number(material.quantidadeMinima) : 0) + totalConferido;
+      (material.quantidadeMinima != null
+        ? Number(material.quantidadeMinima)
+        : 0) + totalConferido;
     return {
       ...material,
       totalConferido,

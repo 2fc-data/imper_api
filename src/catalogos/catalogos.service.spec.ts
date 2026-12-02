@@ -27,6 +27,13 @@ function prismaMock() {
       findFirst: vi.fn(),
       update: vi.fn(),
     },
+    cor: {
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
   };
 }
 
@@ -229,5 +236,179 @@ describe('CatalogosService.atualizar', () => {
         tipoInsumo: 'EPI',
       }),
     });
+  });
+});
+
+describe('CatalogosService.cores (múltiplos tipos de insumo)', () => {
+  let prisma: ReturnType<typeof prismaMock>;
+  let service: CatalogosService;
+
+  beforeEach(() => {
+    prisma = prismaMock();
+    service = new CatalogosService(
+      prisma as unknown as PrismaService,
+      new LookupService(),
+    );
+    prisma.cor.findFirst.mockResolvedValue(null);
+    prisma.cor.findUnique.mockResolvedValue(null);
+  });
+
+  it('cria a cor com uma linha por tipo de insumo', async () => {
+    prisma.cor.create.mockResolvedValue({
+      id: 7,
+      nome: 'VERMELHO',
+      codigoHex: '#FF0000',
+      ordem: 0,
+      ativo: true,
+      tipos: [{ tipoInsumo: 'MATERIAL' }, { tipoInsumo: 'EPI' }],
+    });
+
+    const cor = await service.criar('cores', {
+      nome: 'Vermelho',
+      codigoHex: '#FF0000',
+      tiposInsumo: ['MATERIAL', 'EPI'],
+    });
+
+    const { data, include } = prisma.cor.create.mock.calls[0][0];
+    expect(data.nome).toBe('VERMELHO');
+    expect(data.codigoHex).toBe('#FF0000');
+    expect(data).not.toHaveProperty('tipoInsumo');
+    expect(data.tipos).toEqual({
+      create: [{ tipoInsumo: 'MATERIAL' }, { tipoInsumo: 'EPI' }],
+    });
+    expect(include).toEqual({ tipos: true });
+    expect(cor).toEqual(
+      expect.objectContaining({ tiposInsumo: ['MATERIAL', 'EPI'] }),
+    );
+    expect(cor).not.toHaveProperty('tipos');
+  });
+
+  it('rejeita criar cor sem informar tipos de insumo', async () => {
+    const erro = await capturarErro(service.criar('cores', { nome: 'PRETO' }));
+
+    expect(erro).toBeInstanceOf(AppError);
+    expect((erro as AppError).getStatus()).toBe(400);
+    expect(prisma.cor.create).not.toHaveBeenCalled();
+  });
+
+  it('rejeita tiposInsumo que não é uma lista', async () => {
+    const erro = await capturarErro(
+      service.criar('cores', { nome: 'PRETO', tiposInsumo: 'MATERIAL' }),
+    );
+
+    expect(erro).toBeInstanceOf(AppError);
+    expect((erro as AppError).getStatus()).toBe(400);
+    expect(prisma.cor.create).not.toHaveBeenCalled();
+  });
+
+  it('rejeita tipo de insumo desconhecido na lista', async () => {
+    const erro = await capturarErro(
+      service.criar('cores', { nome: 'PRETO', tiposInsumo: ['INVALIDO'] }),
+    );
+
+    expect(erro).toBeInstanceOf(AppError);
+    expect((erro as AppError).getStatus()).toBe(400);
+    expect(prisma.cor.create).not.toHaveBeenCalled();
+  });
+
+  it('bloqueia nome de cor já cadastrado (dup global)', async () => {
+    prisma.cor.findFirst.mockResolvedValue({ id: 3 });
+
+    const erro = await capturarErro(
+      service.criar('cores', {
+        nome: 'PRETO',
+        tiposInsumo: ['MATERIAL', 'EQUIPAMENTO'],
+      }),
+    );
+
+    expect(erro).toBeInstanceOf(AppError);
+    expect((erro as AppError).getStatus()).toBe(409);
+    expect(prisma.cor.findFirst).toHaveBeenCalledWith({
+      where: { nome: 'PRETO' },
+      select: { id: true },
+    });
+    expect(prisma.cor.create).not.toHaveBeenCalled();
+  });
+
+  it('usa o tipo da query como fallback quando o corpo não traz tipos', async () => {
+    prisma.cor.create.mockResolvedValue({
+      id: 8,
+      nome: 'AZUL',
+      tipos: [{ tipoInsumo: 'VEICULO' }],
+    });
+
+    await service.criar('cores', { nome: 'Azul' }, 'VEICULO');
+
+    const { data } = prisma.cor.create.mock.calls[0][0];
+    expect(data.tipos).toEqual({ create: [{ tipoInsumo: 'VEICULO' }] });
+  });
+
+  it('substitui os tipos da cor na atualização', async () => {
+    prisma.cor.findUnique.mockResolvedValue({ id: 12 });
+    prisma.cor.update.mockResolvedValue({
+      id: 12,
+      nome: 'CINZA',
+      tipos: [{ tipoInsumo: 'EQUIPAMENTO' }],
+    });
+
+    await service.atualizar('cores', 12, {
+      nome: 'CINZA',
+      tiposInsumo: ['EQUIPAMENTO', 'DESPESAS_EXTRAS'],
+    });
+
+    const { where, data, include } = prisma.cor.update.mock.calls[0][0];
+    expect(where).toEqual({ id: 12 });
+    expect(data).not.toHaveProperty('tipoInsumo');
+    expect(data.tipos).toEqual({
+      deleteMany: {},
+      create: [
+        { tipoInsumo: 'EQUIPAMENTO' },
+        { tipoInsumo: 'DESPESAS_EXTRAS' },
+      ],
+    });
+    expect(include).toEqual({ tipos: true });
+  });
+
+  it('mantém os tipos atuais quando a atualização não traz tiposInsumo', async () => {
+    prisma.cor.findUnique.mockResolvedValue({ id: 12 });
+    prisma.cor.update.mockResolvedValue({
+      id: 12,
+      nome: 'CINZA',
+      tipos: [{ tipoInsumo: 'MATERIAL' }],
+    });
+
+    await service.atualizar('cores', 12, { nome: 'CINZA' });
+
+    const { data } = prisma.cor.update.mock.calls[0][0];
+    expect(data).toEqual({ nome: 'CINZA' });
+  });
+
+  it('filtra a listagem pela presença do tipo na junção', async () => {
+    prisma.cor.findMany.mockResolvedValue([]);
+
+    await service.listar('cores', 'MATERIAL');
+
+    expect(prisma.cor.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          ativo: true,
+          tipos: { some: { tipoInsumo: 'MATERIAL' } },
+        },
+        include: { tipos: true },
+      }),
+    );
+  });
+
+  it('lista todas as cores sem filtro de tipo', async () => {
+    prisma.cor.findMany.mockResolvedValue([]);
+
+    await service.listar('cores');
+
+    expect(prisma.cor.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { ativo: true },
+        include: { tipos: true },
+      }),
+    );
   });
 });

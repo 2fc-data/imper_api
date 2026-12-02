@@ -57,6 +57,7 @@ export class EpisService {
       labelSingular: 'Cor',
       duplicateMessage: () => 'Cor já cadastrada',
       tipoInsumo: 'EPI',
+      relacaoTipos: true,
     });
     this.tamanhos = this.lookup.criarCrud(this.prisma.tamanhoEquipamento, {
       labelSingular: 'Tamanho',
@@ -94,9 +95,11 @@ export class EpisService {
 
     return itens.map((e) => {
       const totalConferido =
-        e.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ?? 0;
+        e.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ??
+        0;
       const estoqueAtual =
-        (e.quantidadeMinima != null ? Number(e.quantidadeMinima) : 0) + totalConferido;
+        (e.quantidadeMinima != null ? Number(e.quantidadeMinima) : 0) +
+        totalConferido;
       return {
         ...e,
         totalConferido,
@@ -132,7 +135,7 @@ export class EpisService {
         orderBy: { nome: 'asc' },
       }),
       this.prisma.cor.findMany({
-        where: { ativo: true, tipoInsumo: 'EPI' },
+        where: { ativo: true, tipos: { some: { tipoInsumo: 'EPI' } } },
         orderBy: { nome: 'asc' },
       }),
       this.prisma.tamanhoEquipamento.findMany({
@@ -282,9 +285,11 @@ export class EpisService {
     });
     if (!epi) throw new NotFoundException(`EPI ${id} não encontrado`);
     const totalConferido =
-      epi.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ?? 0;
+      epi.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ??
+      0;
     const estoqueAtual =
-      (epi.quantidadeMinima != null ? Number(epi.quantidadeMinima) : 0) + totalConferido;
+      (epi.quantidadeMinima != null ? Number(epi.quantidadeMinima) : 0) +
+      totalConferido;
     return {
       ...epi,
       totalConferido,

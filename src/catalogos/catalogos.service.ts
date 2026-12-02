@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { TipoInsumo } from '@prisma/client';
+import type { Prisma, TipoInsumo } from '@prisma/client';
 import {
   type LookupCrud,
   LookupService,
@@ -173,7 +173,11 @@ export class CatalogosService {
         orderBy: { nome: 'asc' },
       }),
       this.prisma.cor.findMany({
-        where: { ativo: true, ...dinamico },
+        where: {
+          ativo: true,
+          ...(tipo ? { tipos: { some: { tipoInsumo: tipo } } } : {}),
+        },
+        include: { tipos: true },
         orderBy: { nome: 'asc' },
       }),
       compativel('EPI')
@@ -214,7 +218,7 @@ export class CatalogosService {
       marcas,
       fornecedores,
       unidadesMedida,
-      cores,
+      cores: cores.map((cor) => this.paraRespostaCor(cor)),
       tamanhos,
       statusEquipamento,
       estadosConservacao,
@@ -239,6 +243,10 @@ export class CatalogosService {
       });
     }
 
+    if (recurso === 'cores') {
+      return this.listarCores(tipo);
+    }
+
     return this.crud(recurso, def.fixo ?? tipo).listar();
   }
 
@@ -251,6 +259,10 @@ export class CatalogosService {
     const def = this.definicao(recurso);
     const tipoEfetivo = def.fixo ?? tipo;
     this.validarTipo(recurso, tipo);
+
+    if (recurso === 'cores') {
+      return this.criarCor(data, tipo);
+    }
 
     if (!tipoEfetivo) {
       throw new AppError(400, 'Informe o tipo de insumo');
@@ -285,6 +297,10 @@ export class CatalogosService {
         : undefined;
     const tipoNovo = tipoCorpo ?? tipo;
     this.validarTipo(recurso, tipoNovo);
+
+    if (recurso === 'cores') {
+      return this.atualizarCor(id, data);
+    }
 
     if (recurso === 'subcategorias') {
       return this.atualizarSubcategoria(id, data, def.fixo ?? tipoNovo);
@@ -415,6 +431,129 @@ export class CatalogosService {
       }
     }
     return dados;
+  }
+
+  /**
+   * Cores: uma cor pode ser atribuída a Materiais e/ou Equipamentos e/ou EPIs
+   * e/ou Despesas extras. A atribuição vive na tabela de junção
+   * `cores_tipos_insumo` e chega no corpo como `tiposInsumo: TipoInsumo[]`.
+   */
+  private tiposInsumoCorpo(
+    data: Record<string, unknown>,
+  ): TipoInsumo[] | undefined {
+    const valor = data.tiposInsumo;
+    if (valor === undefined || valor === null) return undefined;
+    if (!Array.isArray(valor)) {
+      throw new AppError(400, 'Tipos de insumo inválidos');
+    }
+    const lista: TipoInsumo[] = [];
+    for (const item of valor) {
+      if (
+        typeof item !== 'string' ||
+        !(TIPOS_INSUMO as readonly string[]).includes(item)
+      ) {
+        throw new AppError(400, 'Tipo de insumo inválido');
+      }
+      const tipo = item as TipoInsumo;
+      if (!lista.includes(tipo)) lista.push(tipo);
+    }
+    if (lista.length === 0) {
+      throw new AppError(400, 'Informe ao menos um tipo de insumo');
+    }
+    return lista;
+  }
+
+  private paraRespostaCor<T extends { tipos?: { tipoInsumo: TipoInsumo }[] }>(
+    cor: T,
+  ) {
+    const { tipos, ...demais } = cor;
+    return { ...demais, tiposInsumo: (tipos ?? []).map((t) => t.tipoInsumo) };
+  }
+
+  private async listarCores(tipo?: TipoInsumo) {
+    const cores = await this.prisma.cor.findMany({
+      where: {
+        ativo: true,
+        ...(tipo ? { tipos: { some: { tipoInsumo: tipo } } } : {}),
+      },
+      include: { tipos: true },
+      orderBy: { nome: 'asc' },
+    });
+    return cores.map((cor) => this.paraRespostaCor(cor));
+  }
+
+  private async criarCor(data: Record<string, unknown>, tipo?: TipoInsumo) {
+    const tipos = this.tiposInsumoCorpo(data) ?? (tipo ? [tipo] : undefined);
+    if (!tipos) throw new AppError(400, 'Informe ao menos um tipo de insumo');
+
+    const def = this.definicao('cores');
+    const dados = this.sanitizar(def, data);
+    const nome =
+      typeof dados.nome === 'string' ? dados.nome.trim().toUpperCase() : '';
+    if (!nome) throw new AppError(400, 'Informe o nome');
+
+    const existe = await this.prisma.cor.findFirst({
+      where: { nome: normalize(nome) },
+      select: { id: true },
+    });
+    if (existe) throw new AppError(409, def.duplicateMessage);
+
+    const cor = await this.prisma.cor.create({
+      data: {
+        nome,
+        codigoHex: typeof dados.codigoHex === 'string' ? dados.codigoHex : null,
+        ordem: typeof dados.ordem === 'number' ? dados.ordem : 0,
+        tipos: { create: tipos.map((tipoInsumo) => ({ tipoInsumo })) },
+      },
+      include: { tipos: true },
+    });
+    return this.paraRespostaCor(cor);
+  }
+
+  private async atualizarCor(id: number, data: Record<string, unknown>) {
+    const def = this.definicao('cores');
+    const tipos = this.tiposInsumoCorpo(data);
+    const dados = this.sanitizar(def, data);
+    if (dados.nome !== undefined && !String(dados.nome).trim()) {
+      throw new AppError(400, 'Informe o nome');
+    }
+
+    const atual = await this.prisma.cor.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!atual) throw new AppError(404, 'Cor não encontrada');
+
+    const payload: Record<string, unknown> = {};
+    if (dados.nome !== undefined) {
+      const nome = String(dados.nome).trim().toUpperCase();
+      const existe = await this.prisma.cor.findFirst({
+        where: { nome: normalize(nome), NOT: { id } },
+        select: { id: true },
+      });
+      if (existe) throw new AppError(409, def.duplicateMessage);
+      payload.nome = nome;
+    }
+    if (dados.codigoHex !== undefined) {
+      payload.codigoHex =
+        typeof dados.codigoHex === 'string' ? dados.codigoHex : null;
+    }
+    if (dados.ordem !== undefined) {
+      payload.ordem = typeof dados.ordem === 'number' ? dados.ordem : 0;
+    }
+    if (tipos) {
+      payload.tipos = {
+        deleteMany: {},
+        create: tipos.map((tipoInsumo) => ({ tipoInsumo })),
+      };
+    }
+
+    const cor = await this.prisma.cor.update({
+      where: { id },
+      data: payload as Prisma.CorUpdateInput,
+      include: { tipos: true },
+    });
+    return this.paraRespostaCor(cor);
   }
 
   private async criarSubcategoria(

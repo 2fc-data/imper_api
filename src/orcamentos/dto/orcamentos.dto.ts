@@ -38,6 +38,24 @@ const atividadeSchema = z.object({
   linhas: z.array(linhaSchema).min(1, 'Informe ao menos 1 linha por atividade'),
 });
 
+// Despesas do card "4. Despesas adicionais": hospedagem, alimentação,
+// combustível e locação de veículos (qtd = pernoites/refeições/litros/diárias).
+const despesaSchema = z.object({
+  categoria: z.enum([
+    'HOSPEDAGEM',
+    'ALIMENTACAO',
+    'COMBUSTIVEL',
+    'LOCACAO_VEICULO',
+  ]),
+  descricao: z
+    .string()
+    .trim()
+    .min(1, 'Informe a descrição da despesa')
+    .max(200),
+  quantidade: z.number().positive('Quantidade deve ser positiva'),
+  valorUnitario: z.number().min(0, 'Valor não pode ser negativo'),
+});
+
 const fichaSchema = z.object({
   areaPisoM2: z.number().positive().nullable().optional(),
   areaParedeM2: z.number().positive().nullable().optional(),
@@ -86,6 +104,7 @@ export const criarOrcamentoSchema = z.object({
   valorM2: z.number().min(0, 'Informe o valor/m²').nullable().optional(),
   ficha: fichaSchema.optional(),
   atividades: z.array(atividadeSchema).default([]),
+  despesas: z.array(despesaSchema).default([]),
 });
 
 export type CriarOrcamentoDto = z.infer<typeof criarOrcamentoSchema>;

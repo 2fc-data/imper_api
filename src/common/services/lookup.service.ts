@@ -32,13 +32,25 @@ export class LookupService {
       orderBy?: string;
       duplicateMessage?: (nome: string) => string;
       tipoInsumo?: TipoInsumo;
+      /**
+       * Quando verdadeiro, o tipo de insumo não é uma coluna escalar do model:
+       * ele vive em tabela de junção (ex.: `cores_tipos_insumo`) e o escopo vira
+       * um filtro de presença (`tipos: { some: ... }`).
+       */
+      relacaoTipos?: boolean;
     },
   ): LookupCrud {
     const label = opts.labelSingular;
     const orderBy = opts.orderBy || 'nome';
-    const escopo = opts.tipoInsumo
-      ? { tipoInsumo: opts.tipoInsumo }
-      : undefined;
+    const relacaoTipos = opts.relacaoTipos === true;
+    let escopo: Record<string, unknown> | undefined;
+    if (opts.tipoInsumo && relacaoTipos) {
+      escopo = { tipos: { some: { tipoInsumo: opts.tipoInsumo } } };
+    } else if (opts.tipoInsumo) {
+      escopo = { tipoInsumo: opts.tipoInsumo };
+    }
+    // Nome é único globalmente nas cores: o dup-check ignora o escopo.
+    const escopoNome = relacaoTipos ? undefined : escopo;
 
     return {
       listar: () =>
@@ -51,13 +63,25 @@ export class LookupService {
         const nomeUpper =
           typeof data.nome === 'string' ? data.nome.toUpperCase() : data.nome;
         const exists = await model.findFirst({
-          where: { nome: normalize(nomeUpper), ...escopo },
+          where: { nome: normalize(nomeUpper), ...escopoNome },
         });
         if (exists)
           throw new AppError(
             409,
             opts.duplicateMessage?.(nomeUpper) ?? `${label} já cadastrado`,
           );
+        if (relacaoTipos) {
+          if (!opts.tipoInsumo) {
+            throw new AppError(400, 'Informe o tipo de insumo');
+          }
+          return model.create({
+            data: {
+              ...data,
+              nome: nomeUpper,
+              tipos: { create: [{ tipoInsumo: opts.tipoInsumo }] },
+            },
+          });
+        }
         return model.create({
           data: { ...data, nome: nomeUpper, ...escopo },
         });
@@ -68,7 +92,7 @@ export class LookupService {
           data.nome =
             typeof data.nome === 'string' ? data.nome.toUpperCase() : data.nome;
           const exists = await model.findFirst({
-            where: { nome: normalize(data.nome), NOT: { id }, ...escopo },
+            where: { nome: normalize(data.nome), NOT: { id }, ...escopoNome },
           });
           if (exists)
             throw new AppError(

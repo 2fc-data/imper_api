@@ -41,7 +41,22 @@ export function valorTotalOrcamento(p: {
   areaM2?: number | null;
   valorM2?: number | null;
   linhas: number[];
+  despesas?: number[];
 }): number {
   const base = p.areaM2 != null && p.valorM2 != null ? p.areaM2 * p.valorM2 : 0;
-  return round2(base + p.linhas.reduce((a, b) => a + b, 0));
+  const extras = (p.despesas ?? []).reduce((a, b) => a + b, 0);
+  return round2(base + p.linhas.reduce((a, b) => a + b, 0) + extras);
+}
+
+export type DespesaCalculo = {
+  quantidade: number;
+  valorUnitario: number;
+};
+
+export function despesaValorTotal(d: DespesaCalculo): number {
+  return round2(d.quantidade * d.valorUnitario);
+}
+
+export function despesasValor(d: DespesaCalculo[]): number {
+  return round2(d.reduce((acc, x) => acc + despesaValorTotal(x), 0));
 }

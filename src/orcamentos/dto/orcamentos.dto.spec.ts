@@ -18,6 +18,60 @@ const base = {
   ],
 };
 
+describe('criarOrcamentoSchema — despesas adicionais', () => {
+  it('aceita despesas válidas e aplica default vazio', () => {
+    const parsed = criarOrcamentoSchema.parse(base);
+    expect(parsed.despesas).toEqual([]);
+
+    const comDespesas = criarOrcamentoSchema.parse({
+      ...base,
+      despesas: [
+        { categoria: 'HOSPEDAGEM', descricao: ' Hotel ', quantidade: 2, valorUnitario: 150 },
+        { categoria: 'LOCACAO_VEICULO', descricao: 'Van', quantidade: 1.5, valorUnitario: 320 },
+      ],
+    });
+    expect(comDespesas.despesas).toEqual([
+      { categoria: 'HOSPEDAGEM', descricao: 'Hotel', quantidade: 2, valorUnitario: 150 },
+      { categoria: 'LOCACAO_VEICULO', descricao: 'Van', quantidade: 1.5, valorUnitario: 320 },
+    ]);
+  });
+
+  it('rejeita categoria desconhecida, descrição vazia e quantidade não positiva', () => {
+    expect(() =>
+      criarOrcamentoSchema.parse({
+        ...base,
+        despesas: [
+          { categoria: 'TAXI', descricao: 'Corrida', quantidade: 1, valorUnitario: 20 },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      criarOrcamentoSchema.parse({
+        ...base,
+        despesas: [
+          { categoria: 'COMBUSTIVEL', descricao: '   ', quantidade: 1, valorUnitario: 20 },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      criarOrcamentoSchema.parse({
+        ...base,
+        despesas: [
+          { categoria: 'COMBUSTIVEL', descricao: 'Gasolina', quantidade: 0, valorUnitario: 20 },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      criarOrcamentoSchema.parse({
+        ...base,
+        despesas: [
+          { categoria: 'ALIMENTACAO', descricao: 'Jantar', quantidade: 1, valorUnitario: -5 },
+        ],
+      }),
+    ).toThrow();
+  });
+});
+
 describe('criarOrcamentoSchema — epis por linha', () => {
   it('aceita linha com epis válidos', () => {
     const parsed = criarOrcamentoSchema.parse({

@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { StatusOrcamento } from '../schemas/enums.js';
 import type { CriarOrcamentoDto } from './dto/orcamentos.dto.js';
 import {
+  despesaValorTotal,
   episValor,
   materiaisValor,
   moValorTotal,
@@ -40,6 +41,7 @@ const includeDetalhe = {
   servicoMarketing: true,
   obra: true,
   user: true,
+  despesas: { orderBy: { ordem: 'asc' as const } },
   atividades: {
     orderBy: { ordem: 'asc' as const },
     include: {
@@ -167,7 +169,7 @@ export class OrcamentosService {
 
     await this.validarRefsCabecalho(dto);
     const codigo = await this.gerarCodigo();
-    const { linhas, total } = await this.montarAtividades(dto);
+    const { linhas, despesas, total } = await this.montarAtividades(dto);
 
     const validade = dto.validade
       ? new Date(dto.validade)
@@ -190,6 +192,7 @@ export class OrcamentosService {
       observacoes: dto.observacoes ?? null,
       criadoPorId: userId,
       atividades: { create: linhas },
+      despesas: { create: despesas },
       ...(dto.ficha ? { ficha: { create: { ...dto.ficha } } } : {}),
     };
 
@@ -233,7 +236,7 @@ export class OrcamentosService {
     if (!atendimento) throw new AppError(404, 'Atendimento não encontrado');
 
     await this.validarRefsCabecalho(dto, { incluirVisita: true });
-    const { linhas, total } = await this.montarAtividades(dto);
+    const { linhas, despesas, total } = await this.montarAtividades(dto);
 
     return this.prisma.$transaction(async (tx) => {
       await tx.orcamento.update({
@@ -268,6 +271,15 @@ export class OrcamentosService {
         });
       }
 
+      await tx.orcamentoDespesaAdicional.deleteMany({
+        where: { orcamentoId: id },
+      });
+      for (const despesa of despesas) {
+        await tx.orcamentoDespesaAdicional.create({
+          data: { ...despesa, orcamentoId: id },
+        });
+      }
+
       return tx.orcamento.findUnique({
         where: { id },
         include: includeDetalhe,
@@ -288,6 +300,9 @@ export class OrcamentosService {
         where: { orcamentoId: id },
       }),
       this.prisma.orcamentoAtividade.deleteMany({ where: { orcamentoId: id } }),
+      this.prisma.orcamentoDespesaAdicional.deleteMany({
+        where: { orcamentoId: id },
+      }),
       this.prisma.orcamento.delete({ where: { id } }),
     ]);
     return { ok: true };
@@ -526,6 +541,14 @@ export class OrcamentosService {
 
     let ordem = 0;
     const linhasTotais: number[] = [];
+    const despesas = (dto.despesas ?? []).map((d, i) => ({
+      categoria: d.categoria,
+      descricao: d.descricao,
+      quantidade: d.quantidade,
+      valorUnitario: d.valorUnitario,
+      valorTotal: despesaValorTotal(d),
+      ordem: i,
+    }));
     const linhas = dto.atividades.flatMap((a) =>
       a.linhas.map((l) => {
         const mo = moValorTotal(l);
@@ -573,9 +596,10 @@ export class OrcamentosService {
       areaM2: dto.areaM2,
       valorM2: dto.valorM2,
       linhas: linhasTotais,
+      despesas: despesas.map((d) => d.valorTotal),
     });
 
-    return { linhas, total };
+    return { linhas, despesas, total };
   }
 
   async enviar(id: number) {

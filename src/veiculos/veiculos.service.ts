@@ -143,7 +143,7 @@ export class VeiculosService {
         orderBy: { nome: 'asc' },
       }),
       this.prisma.cor.findMany({
-        where: { ativo: true, tipoInsumo: 'VEICULO' },
+        where: { ativo: true, tipos: { some: { tipoInsumo: 'VEICULO' } } },
         orderBy: { nome: 'asc' },
       }),
       this.prisma.tipoManutencao.findMany({
@@ -866,7 +866,11 @@ export class VeiculosService {
     }
     if (data.corId !== undefined) {
       const cor = await this.prisma.cor.findFirst({
-        where: { id: data.corId, ativo: true, tipoInsumo: 'VEICULO' },
+        where: {
+          id: data.corId,
+          ativo: true,
+          tipos: { some: { tipoInsumo: 'VEICULO' } },
+        },
       });
       if (!cor) throw new AppError(422, 'Cor inválida');
     }

@@ -8,6 +8,7 @@ const mockTx = {
   orcamento: { update: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
   orcamentoObraFicha: { upsert: vi.fn(), deleteMany: vi.fn() },
   orcamentoAtividade: { deleteMany: vi.fn(), create: vi.fn() },
+  orcamentoDespesaAdicional: { deleteMany: vi.fn(), create: vi.fn() },
   etapa: { findMany: vi.fn() },
   etapaOS: { create: vi.fn() },
   atividadeOS: { create: vi.fn() },
@@ -46,6 +47,7 @@ const mockPrisma = {
   },
   orcamentoObraFicha: { deleteMany: vi.fn() },
   orcamentoAtividade: { deleteMany: vi.fn() },
+  orcamentoDespesaAdicional: { deleteMany: vi.fn() },
   $transaction: vi.fn((arg: any) =>
     typeof arg === 'function' ? arg(mockTx) : Promise.all(arg),
   ),
@@ -89,6 +91,7 @@ function dtoBase(): CriarOrcamentoDto {
         ],
       },
     ],
+    despesas: [],
   };
 }
 
@@ -224,6 +227,25 @@ describe('OrcamentosService', () => {
     it('não consulta prisma.epi quando nenhuma linha tem epis', async () => {
       await service.criar(dtoBase(), 1);
       expect(mockPrisma.epi.findMany).not.toHaveBeenCalled();
+    });
+
+    it('persiste despesas adicionais com valorTotal snapshotado e soma no total', async () => {
+      const dto = dtoBase();
+      dto.despesas = [
+        { categoria: 'HOSPEDAGEM', descricao: 'Hotel perto da obra', quantidade: 2, valorUnitario: 150 },
+        { categoria: 'ALIMENTACAO', descricao: 'Almoço da equipe', quantidade: 3, valorUnitario: 45 },
+        { categoria: 'COMBUSTIVEL', descricao: 'Gasolina da van', quantidade: 40, valorUnitario: 6.19 },
+      ];
+
+      const result: any = await service.criar(dto, 1);
+
+      expect(result.despesas.create).toEqual([
+        { categoria: 'HOSPEDAGEM', descricao: 'Hotel perto da obra', quantidade: 2, valorUnitario: 150, valorTotal: 300, ordem: 0 },
+        { categoria: 'ALIMENTACAO', descricao: 'Almoço da equipe', quantidade: 3, valorUnitario: 45, valorTotal: 135, ordem: 1 },
+        { categoria: 'COMBUSTIVEL', descricao: 'Gasolina da van', quantidade: 40, valorUnitario: 6.19, valorTotal: 247.6, ordem: 2 },
+      ]);
+      // 2550 (base) + 374 (linhas) + 682.6 (despesas)
+      expect(result.valorTotal).toBe(3606.6);
     });
 
     it('usa validade padrão de 30 dias quando ausente', async () => {

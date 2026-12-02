@@ -102,19 +102,30 @@ async function main() {
   const cores = new Map<string, number>();
   for (const c of CORES) {
     const existente = await p.cor.findFirst({
-      where: { nome: c.nome, tipoInsumo: 'VEICULO' },
+      where: { nome: c.nome, tipos: { some: { tipoInsumo: 'VEICULO' } } },
     });
     const r = existente
       ? await p.cor.update({
           where: { id: existente.id },
-          data: { codigoHex: c.codigoHex, ativo: true },
+          data: {
+            codigoHex: c.codigoHex,
+            ativo: true,
+            tipos: {
+              connectOrCreate: {
+                where: {
+                  corId_tipoInsumo: { corId: existente.id, tipoInsumo: 'VEICULO' },
+                },
+                create: { tipoInsumo: 'VEICULO' },
+              },
+            },
+          },
         })
       : await p.cor.create({
           data: {
             nome: c.nome,
             codigoHex: c.codigoHex,
             ativo: true,
-            tipoInsumo: 'VEICULO',
+            tipos: { create: [{ tipoInsumo: 'VEICULO' }] },
           },
         });
     cores.set(c.nome, r.id);
