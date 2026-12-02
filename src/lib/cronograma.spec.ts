@@ -38,29 +38,26 @@ describe('cronograma', () => {
     });
 
     it('conclusão no prazo retorna CONCLUIDA_NO_PRAZO', () => {
-      const res = calcularCronograma(
-        new Date('2026-12-01'),
-        [execucao('CONCLUIDA', '2026-11-20', '2026-12-01')],
-      );
+      const res = calcularCronograma(new Date('2026-12-01'), [
+        execucao('CONCLUIDA', '2026-11-20', '2026-12-01'),
+      ]);
       expect(res.situacao).toBe('CONCLUIDA_NO_PRAZO');
       expect(res.dataConclusao).toEqual(new Date('2026-12-01'));
     });
 
     it('conclusão depois do prazo calcula atraso', () => {
-      const res = calcularCronograma(
-        new Date('2026-12-01'),
-        [execucao('CONCLUIDA', '2026-11-20', '2026-12-04')],
-      );
+      const res = calcularCronograma(new Date('2026-12-01'), [
+        execucao('CONCLUIDA', '2026-11-20', '2026-12-04'),
+      ]);
       expect(res.situacao).toBe('CONCLUIDA_ATRASADA');
       expect(res.diasAtraso).toBe(3);
       expect(res.diasAdiantamento).toBeNull();
     });
 
     it('conclusão antes do prazo calcula adiantamento', () => {
-      const res = calcularCronograma(
-        new Date('2026-12-10'),
-        [execucao('CONCLUIDA', '2026-11-20', '2026-12-07')],
-      );
+      const res = calcularCronograma(new Date('2026-12-10'), [
+        execucao('CONCLUIDA', '2026-11-20', '2026-12-07'),
+      ]);
       expect(res.situacao).toBe('CONCLUIDA_ADIANTADA');
       expect(res.diasAdiantamento).toBe(3);
       expect(res.diasAtraso).toBeNull();

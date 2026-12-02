@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  despesaValorTotal,
   despesasValor,
+  despesaValorTotal,
   episValor,
   linhaValorTotal,
   materiaisValor,

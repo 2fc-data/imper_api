@@ -15,10 +15,10 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { AppError } from '../lib/errors.js';
 import {
   type AtualizarPerfilInput,
-  atualizarPerfilSchema,
   type AvaliarAtividadePortalInput,
-  avaliarAtividadePortalSchema,
   type AvaliarColaboradorPortalInput,
+  atualizarPerfilSchema,
+  avaliarAtividadePortalSchema,
   avaliarColaboradorPortalSchema,
   type RecusarOrcamentoPortalInput,
   recusarOrcamentoPortalSchema,

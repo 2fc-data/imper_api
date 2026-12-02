@@ -266,9 +266,7 @@ export class ManutencoesService {
       include: includeManutencao,
     });
     if (!atual) {
-      throw new NotFoundException(
-        `Manutenção com ID ${id} não encontrada`,
-      );
+      throw new NotFoundException(`Manutenção com ID ${id} não encontrada`);
     }
     if (atual.status !== 'AGUARDANDO_APROVACAO') {
       throw new ConflictException('Manutenção não está aguardando aprovação');
@@ -322,9 +320,7 @@ export class ManutencoesService {
       include: includeManutencao,
     });
     if (!atual) {
-      throw new NotFoundException(
-        `Manutenção com ID ${id} não encontrada`,
-      );
+      throw new NotFoundException(`Manutenção com ID ${id} não encontrada`);
     }
     if (atual.status !== 'AGUARDANDO_APROVACAO') {
       throw new ConflictException('Manutenção não está aguardando aprovação');

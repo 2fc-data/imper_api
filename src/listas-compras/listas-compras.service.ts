@@ -463,7 +463,11 @@ export class ListasComprasService {
       ? new Date(input.dataCompra)
       : (item.dataCompra ?? new Date());
     const r = await this.prisma.listaCompraItem.updateMany({
-      where: { id: itemId, listaId, status: { notIn: ['COMPRADO', 'CONFERIDO'] } },
+      where: {
+        id: itemId,
+        listaId,
+        status: { notIn: ['COMPRADO', 'CONFERIDO'] },
+      },
       data: {
         status: 'COMPRADO',
         valorUnitario,

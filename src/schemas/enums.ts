@@ -96,4 +96,8 @@ export type StatusListaCompra =
   | 'RECUSADA'
   | 'COMPRADA';
 
-export type StatusItemLista = 'PENDENTE' | 'RECUSADO' | 'COMPRADO' | 'CONFERIDO';
+export type StatusItemLista =
+  | 'PENDENTE'
+  | 'RECUSADO'
+  | 'COMPRADO'
+  | 'CONFERIDO';

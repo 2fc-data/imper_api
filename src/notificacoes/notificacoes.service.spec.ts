@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import { NotificacoesService } from './notificacoes.service.js';
 
 describe('NotificacoesService', () => {

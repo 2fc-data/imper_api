@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AgendamentoService } from '../agendamentos/agendamento.service.js';
 import { AtendimentoService } from '../atendimentos/atendimento.service.js';
-import { AppError } from '../lib/errors.js';
 import { decorarAtividades, janelaEtapa } from '../lib/cronograma.js';
-import { notificarPapeis, notificarUsuarios } from '../lib/notificacao.js';
+import { AppError } from '../lib/errors.js';
+import { notificarPapeis } from '../lib/notificacao.js';
 import { OrcamentosService } from '../orcamentos/orcamentos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {

@@ -24,11 +24,7 @@ export interface CronogramaAtividade {
 const MS_DIA = 24 * 60 * 60 * 1000;
 
 function diaUtc(data: Date): number {
-  return Date.UTC(
-    data.getUTCFullYear(),
-    data.getUTCMonth(),
-    data.getUTCDate(),
-  );
+  return Date.UTC(data.getUTCFullYear(), data.getUTCMonth(), data.getUTCDate());
 }
 
 /** Diferença em dias de calendário (UTC) entre duas datas. */
@@ -121,7 +117,10 @@ export function janelaEtapa(
 /** Acrescenta o bloco `cronograma` calculado a cada atividade. */
 export function decorarAtividades<
   T extends { dataPrevista: Date | null; execucoes: ExecucaoCronograma[] },
->(atividades: T[], agora: Date = new Date()): Array<T & { cronograma: CronogramaAtividade }> {
+>(
+  atividades: T[],
+  agora: Date = new Date(),
+): Array<T & { cronograma: CronogramaAtividade }> {
   return atividades.map((atividade) => ({
     ...atividade,
     cronograma: calcularCronograma(

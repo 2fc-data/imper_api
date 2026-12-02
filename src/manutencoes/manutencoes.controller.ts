@@ -7,22 +7,17 @@ import {
   Post,
   Put,
   Query,
-  Req,
   UseGuards,
 } from '@nestjs/common';
-import type { Request } from 'express';
 import type { StatusManutencao } from '@prisma/client';
 import { Permissions } from '../auth/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import {
   type ManutencaoAtualizarInput,
   type ManutencaoCriarInput,
   ManutencoesService,
 } from './manutencoes.service.js';
-
-interface RequestWithUser extends Request {
-  user?: { id: number };
-}
 
 @Controller('manutencoes')
 @UseGuards(JwtAuthGuard)
@@ -42,8 +37,8 @@ export class ManutencoesController {
 
   @Get('pendentes-aprovacao')
   @Permissions('aprovar_manutencao_equipamento')
-  async pendentesAprovacao(@Req() req: RequestWithUser) {
-    return this.manutencoesService.listarPendentesAprovacao(req.user!.id);
+  async pendentesAprovacao(@CurrentUser() user: { id: number }) {
+    return this.manutencoesService.listarPendentesAprovacao(user.id);
   }
 
   @Get('lookups')
@@ -60,15 +55,15 @@ export class ManutencoesController {
   @Permissions('gerenciar_equipamentos')
   async criar(
     @Body() dto: ManutencaoCriarInput,
-    @Req() req: RequestWithUser,
+    @CurrentUser() user: { id: number },
   ) {
-    return this.manutencoesService.criar(dto, req.user?.id);
+    return this.manutencoesService.criar(dto, user.id);
   }
 
   @Post(':id/aprovar')
   @Permissions('aprovar_manutencao_equipamento')
-  async aprovar(@Param('id') id: string, @Req() req: RequestWithUser) {
-    return this.manutencoesService.aprovar(Number(id), req.user!.id);
+  async aprovar(@Param('id') id: string, @CurrentUser() user: { id: number }) {
+    return this.manutencoesService.aprovar(Number(id), user.id);
   }
 
   @Post(':id/recusar')
@@ -76,9 +71,9 @@ export class ManutencoesController {
   async recusar(
     @Param('id') id: string,
     @Body('motivo') motivo: string,
-    @Req() req: RequestWithUser,
+    @CurrentUser() user: { id: number },
   ) {
-    return this.manutencoesService.recusar(Number(id), motivo, req.user!.id);
+    return this.manutencoesService.recusar(Number(id), motivo, user.id);
   }
 
   @Put(':id')
