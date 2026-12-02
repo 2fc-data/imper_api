@@ -26,13 +26,33 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
     const comDespesas = criarOrcamentoSchema.parse({
       ...base,
       despesas: [
-        { categoria: 'HOSPEDAGEM', descricao: ' Hotel ', quantidade: 2, valorUnitario: 150 },
-        { categoria: 'LOCACAO_VEICULO', descricao: 'Van', quantidade: 1.5, valorUnitario: 320 },
+        {
+          categoria: 'HOSPEDAGEM',
+          descricao: ' Hotel ',
+          quantidade: 2,
+          valorUnitario: 150,
+        },
+        {
+          categoria: 'LOCACAO_VEICULO',
+          descricao: 'Van',
+          quantidade: 1.5,
+          valorUnitario: 320,
+        },
       ],
     });
     expect(comDespesas.despesas).toEqual([
-      { categoria: 'HOSPEDAGEM', descricao: 'Hotel', quantidade: 2, valorUnitario: 150 },
-      { categoria: 'LOCACAO_VEICULO', descricao: 'Van', quantidade: 1.5, valorUnitario: 320 },
+      {
+        categoria: 'HOSPEDAGEM',
+        descricao: 'Hotel',
+        quantidade: 2,
+        valorUnitario: 150,
+      },
+      {
+        categoria: 'LOCACAO_VEICULO',
+        descricao: 'Van',
+        quantidade: 1.5,
+        valorUnitario: 320,
+      },
     ]);
   });
 
@@ -41,7 +61,12 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
       criarOrcamentoSchema.parse({
         ...base,
         despesas: [
-          { categoria: 'TAXI', descricao: 'Corrida', quantidade: 1, valorUnitario: 20 },
+          {
+            categoria: 'TAXI',
+            descricao: 'Corrida',
+            quantidade: 1,
+            valorUnitario: 20,
+          },
         ],
       }),
     ).toThrow();
@@ -49,7 +74,12 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
       criarOrcamentoSchema.parse({
         ...base,
         despesas: [
-          { categoria: 'COMBUSTIVEL', descricao: '   ', quantidade: 1, valorUnitario: 20 },
+          {
+            categoria: 'COMBUSTIVEL',
+            descricao: '   ',
+            quantidade: 1,
+            valorUnitario: 20,
+          },
         ],
       }),
     ).toThrow();
@@ -57,7 +87,12 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
       criarOrcamentoSchema.parse({
         ...base,
         despesas: [
-          { categoria: 'COMBUSTIVEL', descricao: 'Gasolina', quantidade: 0, valorUnitario: 20 },
+          {
+            categoria: 'COMBUSTIVEL',
+            descricao: 'Gasolina',
+            quantidade: 0,
+            valorUnitario: 20,
+          },
         ],
       }),
     ).toThrow();
@@ -65,7 +100,12 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
       criarOrcamentoSchema.parse({
         ...base,
         despesas: [
-          { categoria: 'ALIMENTACAO', descricao: 'Jantar', quantidade: 1, valorUnitario: -5 },
+          {
+            categoria: 'ALIMENTACAO',
+            descricao: 'Jantar',
+            quantidade: 1,
+            valorUnitario: -5,
+          },
         ],
       }),
     ).toThrow();

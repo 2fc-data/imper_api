@@ -35,9 +35,7 @@ const mockPrisma = {
     createMany: vi.fn(),
   },
   $transaction: vi.fn(
-    async (
-      arg: ((tx: typeof mockTx) => unknown) | Promise<unknown>[],
-    ) =>
+    async (arg: ((tx: typeof mockTx) => unknown) | Promise<unknown>[]) =>
       typeof arg === 'function' ? arg(mockTx) : Promise.all(arg),
   ),
 };
@@ -219,9 +217,7 @@ describe('ObrasService', () => {
           { atividades: [{ atividadeId: 'a1', dataPrevista: '2026-12-01' }] },
           ['SUPERVISOR OBRAS'],
         ),
-      ).rejects.toThrow(
-        'Apenas administradores podem definir o cronograma',
-      );
+      ).rejects.toThrow('Apenas administradores podem definir o cronograma');
     });
 
     it('lança 404 quando a obra não existe', async () => {
@@ -289,9 +285,9 @@ describe('ObrasService', () => {
     it('lança 404 quando a atividade não existe', async () => {
       mockPrisma.obraAtividade.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.responderRevisao('a1', 2, {}),
-      ).rejects.toThrow('Atividade não encontrada');
+      await expect(service.responderRevisao('a1', 2, {})).rejects.toThrow(
+        'Atividade não encontrada',
+      );
     });
 
     it('lança 400 quando não há revisão pendente', async () => {
@@ -300,9 +296,9 @@ describe('ObrasService', () => {
         revisaoSolicitada: false,
       });
 
-      await expect(
-        service.responderRevisao('a1', 2, {}),
-      ).rejects.toThrow('Não há revisão pendente para esta atividade');
+      await expect(service.responderRevisao('a1', 2, {})).rejects.toThrow(
+        'Não há revisão pendente para esta atividade',
+      );
     });
 
     it('responde a revisão, limpa o flag e notifica o cliente', async () => {

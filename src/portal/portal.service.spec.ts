@@ -46,8 +46,8 @@ const mockPrisma: any = {
     createMany: vi.fn(),
   },
 };
-mockPrisma.$transaction = vi.fn(async (fn: (tx: typeof mockPrisma) => unknown) =>
-  fn(mockPrisma),
+mockPrisma.$transaction = vi.fn(
+  async (fn: (tx: typeof mockPrisma) => unknown) => fn(mockPrisma),
 );
 
 function criarService() {
@@ -495,7 +495,10 @@ describe('PortalService', () => {
 
       expect(mockPrisma.avaliacaoColaborador.upsert).toHaveBeenCalledWith({
         where: {
-          atividadeId_colaboradorId: { atividadeId: 'ativ-1', colaboradorId: 3 },
+          atividadeId_colaboradorId: {
+            atividadeId: 'ativ-1',
+            colaboradorId: 3,
+          },
         },
         create: {
           atividadeId: 'ativ-1',

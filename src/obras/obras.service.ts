@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { StatusObra } from '@prisma/client';
-import { AppError } from '../lib/errors.js';
 import { decorarAtividades, janelaEtapa } from '../lib/cronograma.js';
+import { AppError } from '../lib/errors.js';
 import { notificarUsuarios } from '../lib/notificacao.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -197,9 +197,7 @@ export class ObrasService {
       obra: {
         ...obra,
         etapas,
-        ...(avaliacoesColaboradorResumo
-          ? { avaliacoesColaboradorResumo }
-          : {}),
+        ...(avaliacoesColaboradorResumo ? { avaliacoesColaboradorResumo } : {}),
       },
     };
   }

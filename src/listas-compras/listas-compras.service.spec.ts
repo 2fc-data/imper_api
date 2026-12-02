@@ -148,7 +148,12 @@ describe('ListasComprasService — listarRodadas', () => {
   });
 
   it('devolve [] para DESPESAS_EXTRAS sem tipoDespesaId', async () => {
-    const r = await servico().listarRodadas('DESPESAS_EXTRAS', 'LOJA', 11, 2026);
+    const r = await servico().listarRodadas(
+      'DESPESAS_EXTRAS',
+      'LOJA',
+      11,
+      2026,
+    );
     expect(r).toEqual([]);
     expect(mockPrisma.listaCompra.findMany).not.toHaveBeenCalled();
   });
@@ -623,9 +628,17 @@ describe('transições', () => {
       listaId: 5,
       status: 'COMPRADO',
     });
-    mockPrisma.listaCompraItem.update.mockResolvedValue({ id: 11, status: 'CONFERIDO' });
-    mockPrisma.listaCompraItem.findMany.mockResolvedValue([{ id: 11, status: 'CONFERIDO' }]);
-    mockPrisma.listaCompra.findUnique.mockResolvedValue({ id: 5, status: 'APROVADA' });
+    mockPrisma.listaCompraItem.update.mockResolvedValue({
+      id: 11,
+      status: 'CONFERIDO',
+    });
+    mockPrisma.listaCompraItem.findMany.mockResolvedValue([
+      { id: 11, status: 'CONFERIDO' },
+    ]);
+    mockPrisma.listaCompra.findUnique.mockResolvedValue({
+      id: 5,
+      status: 'APROVADA',
+    });
 
     await servico().conferirItem(5, 11, 9);
 
@@ -641,8 +654,14 @@ describe('transições', () => {
       listaId: 5,
       status: 'CONFERIDO',
     });
-    mockPrisma.listaCompraItem.update.mockResolvedValue({ id: 11, status: 'COMPRADO' });
-    mockPrisma.listaCompra.findUnique.mockResolvedValue({ id: 5, status: 'APROVADA' });
+    mockPrisma.listaCompraItem.update.mockResolvedValue({
+      id: 11,
+      status: 'COMPRADO',
+    });
+    mockPrisma.listaCompra.findUnique.mockResolvedValue({
+      id: 5,
+      status: 'APROVADA',
+    });
 
     await servico().reverterConferenciaItem(5, 11);
 
@@ -653,7 +672,9 @@ describe('transições', () => {
   });
 
   it('listarPendentesAprovacao: retorna listas ENVIADA excluindo as enviadas pelo próprio usuário', async () => {
-    mockPrisma.listaCompra.findMany.mockResolvedValue([{ id: 10, status: 'ENVIADA' }]);
+    mockPrisma.listaCompra.findMany.mockResolvedValue([
+      { id: 10, status: 'ENVIADA' },
+    ]);
 
     const res = await servico().listarPendentesAprovacao(42);
 
@@ -707,7 +728,9 @@ describe('transições', () => {
       status: 'ENVIADA',
       enviadoPorId: 9,
     });
-    await expect(servico().recusar(5, 'Sem verba', 9)).rejects.toThrow(ForbiddenException);
+    await expect(servico().recusar(5, 'Sem verba', 9)).rejects.toThrow(
+      ForbiddenException,
+    );
 
     mockPrisma.listaCompra.findUnique
       .mockResolvedValueOnce({

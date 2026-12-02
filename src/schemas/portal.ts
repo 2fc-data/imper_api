@@ -43,7 +43,11 @@ export const avaliarAtividadePortalSchema = z.object({
     .int('Nota deve ser um número inteiro')
     .min(1, 'Nota mínima é 1')
     .max(5, 'Nota máxima é 5'),
-  comentario: z.string().trim().max(1000, 'Comentário deve ter no máximo 1000 caracteres').optional(),
+  comentario: z
+    .string()
+    .trim()
+    .max(1000, 'Comentário deve ter no máximo 1000 caracteres')
+    .optional(),
 });
 
 export type AvaliarAtividadePortalInput = z.infer<

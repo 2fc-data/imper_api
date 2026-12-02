@@ -232,17 +232,53 @@ describe('OrcamentosService', () => {
     it('persiste despesas adicionais com valorTotal snapshotado e soma no total', async () => {
       const dto = dtoBase();
       dto.despesas = [
-        { categoria: 'HOSPEDAGEM', descricao: 'Hotel perto da obra', quantidade: 2, valorUnitario: 150 },
-        { categoria: 'ALIMENTACAO', descricao: 'Almoço da equipe', quantidade: 3, valorUnitario: 45 },
-        { categoria: 'COMBUSTIVEL', descricao: 'Gasolina da van', quantidade: 40, valorUnitario: 6.19 },
+        {
+          categoria: 'HOSPEDAGEM',
+          descricao: 'Hotel perto da obra',
+          quantidade: 2,
+          valorUnitario: 150,
+        },
+        {
+          categoria: 'ALIMENTACAO',
+          descricao: 'Almoço da equipe',
+          quantidade: 3,
+          valorUnitario: 45,
+        },
+        {
+          categoria: 'COMBUSTIVEL',
+          descricao: 'Gasolina da van',
+          quantidade: 40,
+          valorUnitario: 6.19,
+        },
       ];
 
       const result: any = await service.criar(dto, 1);
 
       expect(result.despesas.create).toEqual([
-        { categoria: 'HOSPEDAGEM', descricao: 'Hotel perto da obra', quantidade: 2, valorUnitario: 150, valorTotal: 300, ordem: 0 },
-        { categoria: 'ALIMENTACAO', descricao: 'Almoço da equipe', quantidade: 3, valorUnitario: 45, valorTotal: 135, ordem: 1 },
-        { categoria: 'COMBUSTIVEL', descricao: 'Gasolina da van', quantidade: 40, valorUnitario: 6.19, valorTotal: 247.6, ordem: 2 },
+        {
+          categoria: 'HOSPEDAGEM',
+          descricao: 'Hotel perto da obra',
+          quantidade: 2,
+          valorUnitario: 150,
+          valorTotal: 300,
+          ordem: 0,
+        },
+        {
+          categoria: 'ALIMENTACAO',
+          descricao: 'Almoço da equipe',
+          quantidade: 3,
+          valorUnitario: 45,
+          valorTotal: 135,
+          ordem: 1,
+        },
+        {
+          categoria: 'COMBUSTIVEL',
+          descricao: 'Gasolina da van',
+          quantidade: 40,
+          valorUnitario: 6.19,
+          valorTotal: 247.6,
+          ordem: 2,
+        },
       ]);
       // 2550 (base) + 374 (linhas) + 682.6 (despesas)
       expect(result.valorTotal).toBe(3606.6);
