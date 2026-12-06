@@ -13,10 +13,14 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import type {
+  AtribuirColaboradorDto,
+  DelegarAtividadeDto,
   PlanificarAtividadeDto,
   StatusExecucaoDto,
 } from './dto/execucao.dto.js';
 import {
+  atribuirColaboradorSchema,
+  delegarAtividadeSchema,
   planificarAtividadeSchema,
   statusExecucaoSchema,
 } from './dto/execucao.dto.js';
@@ -57,5 +61,30 @@ export class ExecucaoController {
     @CurrentUser() user: UsuarioReq,
   ) {
     return this.service.mudarStatus(id, dto.status, user.id);
+  }
+
+  @Patch(':id/atribuir')
+  @Permissions('editar_execucao')
+  atribuirColaborador(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(atribuirColaboradorSchema))
+    dto: AtribuirColaboradorDto,
+  ) {
+    return this.service.atribuirColaborador(id, dto.colaboradorId);
+  }
+
+  @Post('atividade/:atividadeId/delegar')
+  @Permissions('editar_execucao')
+  delegarAtividade(
+    @Param('atividadeId') atividadeId: string,
+    @Body(new ZodValidationPipe(delegarAtividadeSchema))
+    dto: DelegarAtividadeDto,
+    @CurrentUser() user: UsuarioReq,
+  ) {
+    return this.service.delegarAtividade(
+      atividadeId,
+      dto.colaboradoresIds,
+      user.id,
+    );
   }
 }

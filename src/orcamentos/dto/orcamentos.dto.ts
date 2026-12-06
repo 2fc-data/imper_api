@@ -25,6 +25,8 @@ const linhaSchema = cascataIds.extend({
   unidadeId: z.number().int().nullable().optional(),
   quantidade: z.number().positive().nullable().optional(),
   areaM2: z.number().positive().nullable().optional(),
+  // unidade da área: m, m2, m3 ou un (unit)
+  areaUnidade: z.enum(['m', 'm2', 'm3', 'un']).nullable().optional(),
   moValorHora: z.number().min(0).nullable().optional(),
   moPessoas: z.number().int().min(1).nullable().optional(),
   moHoras: z.number().min(0).nullable().optional(),
@@ -47,11 +49,9 @@ const despesaSchema = z.object({
     'COMBUSTIVEL',
     'LOCACAO_VEICULO',
   ]),
-  descricao: z
-    .string()
-    .trim()
-    .min(1, 'Informe a descrição da despesa')
-    .max(200),
+  // descrição é opcional: a soma usa qtd × valor (categoria já identifica
+  // o tipo de custo); campos vazios viram ''.
+  descricao: z.string().trim().max(200).default(''),
   quantidade: z.number().positive('Quantidade deve ser positiva'),
   valorUnitario: z.number().min(0, 'Valor não pode ser negativo'),
 });

@@ -14,7 +14,30 @@ export class ExecucaoService {
     return this.prisma.execucaoAtividade.findMany({
       where: obraId ? { atividade: { obraEtapa: { obraId } } } : undefined,
       include: {
-        atividade: { include: { obraEtapa: true } },
+        atribuidoA: { select: { id: true, nome: true } },
+        atividade: {
+          include: {
+            obraEtapa: {
+              include: {
+                obra: {
+                  select: {
+                    id: true,
+                    codigo: true,
+                    user: { select: { nome: true } },
+                    endereco: {
+                      select: {
+                        logradouro: true,
+                        numero: true,
+                        bairro: true,
+                        cidade: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         checklist: true,
         separacoes: { include: { itens: true } },
       },
@@ -102,6 +125,171 @@ export class ExecucaoService {
         dataConclusao: status === 'CONCLUIDA' ? new Date() : undefined,
         atribuidoAId: userId,
       },
+    });
+  }
+
+  async atribuirColaborador(id: string, colaboradorId: number | null) {
+    await this.detalhar(id);
+    if (colaboradorId != null) {
+      const usuario = await this.prisma.user.findUnique({
+        where: { id: colaboradorId },
+        select: { id: true },
+      });
+      if (!usuario) {
+        throw new NotFoundException(
+          `Colaborador ${colaboradorId} não encontrado`,
+        );
+      }
+    }
+    return this.prisma.execucaoAtividade.update({
+      where: { id },
+      data: { atribuidoAId: colaboradorId },
+      include: {
+        atribuidoA: { select: { id: true, nome: true } },
+      },
+    });
+  }
+
+  async delegarAtividade(
+    atividadeId: string,
+    colaboradoresIds: number[],
+    criadoPorId?: number,
+  ) {
+    const atividade = await this.prisma.obraAtividade.findUnique({
+      where: { id: atividadeId },
+      select: { id: true },
+    });
+    if (!atividade) {
+      throw new NotFoundException(
+        `ObraAtividade ${atividadeId} não encontrada`,
+      );
+    }
+
+    const unicos = [...new Set(colaboradoresIds)];
+    if (unicos.length > 0) {
+      const usuarios = await this.prisma.user.findMany({
+        where: { id: { in: unicos } },
+        select: { id: true },
+      });
+      if (usuarios.length !== unicos.length) {
+        throw new NotFoundException('Um ou mais colaboradores não encontrados');
+      }
+    }
+
+    const existentes = await this.prisma.execucaoAtividade.findMany({
+      where: { atividadeId, status: { not: 'CANCELADA' } },
+      orderBy: { criadoEm: 'asc' },
+    });
+
+    const dataPrevisaoBase =
+      existentes.find((e) => e.dataPrevisao != null)?.dataPrevisao ?? null;
+    const veiculoBase =
+      existentes.find((e) => e.veiculoId != null)?.veiculoId ?? null;
+
+    await this.prisma.$transaction(async (tx) => {
+      if (unicos.length === 0) {
+        const manter = existentes[0];
+        if (manter) {
+          await tx.execucaoAtividade.update({
+            where: { id: manter.id },
+            data: { atribuidoAId: null },
+          });
+          const extras = existentes
+            .slice(1)
+            .filter((e) => e.status === 'PENDENTE')
+            .map((e) => e.id);
+          if (extras.length > 0) {
+            await tx.execucaoAtividade.updateMany({
+              where: { id: { in: extras } },
+              data: { status: 'CANCELADA' },
+            });
+          }
+        } else {
+          await tx.execucaoAtividade.create({
+            data: {
+              atividadeId,
+              status: 'PENDENTE',
+              atribuidoAId: null,
+              dataPrevisao: dataPrevisaoBase,
+              veiculoId: veiculoBase,
+              criadoPorId,
+            },
+          });
+        }
+        return;
+      }
+
+      const manterSet = new Set(unicos);
+      const removerIds = existentes
+        .filter(
+          (e) =>
+            e.status === 'PENDENTE' &&
+            (e.atribuidoAId == null || !manterSet.has(e.atribuidoAId)),
+        )
+        .map((e) => e.id);
+
+      if (removerIds.length > 0) {
+        await tx.execucaoAtividade.updateMany({
+          where: { id: { in: removerIds } },
+          data: { status: 'CANCELADA' },
+        });
+      }
+
+      const jaAtribuidos = new Set(
+        existentes
+          .filter(
+            (e) => e.atribuidoAId != null && manterSet.has(e.atribuidoAId),
+          )
+          .map((e) => e.atribuidoAId as number),
+      );
+
+      for (const colabId of unicos) {
+        if (!jaAtribuidos.has(colabId)) {
+          await tx.execucaoAtividade.create({
+            data: {
+              atividadeId,
+              status: 'PENDENTE',
+              atribuidoAId: colabId,
+              dataPrevisao: dataPrevisaoBase,
+              veiculoId: veiculoBase,
+              criadoPorId,
+            },
+          });
+        }
+      }
+    });
+
+    return this.prisma.execucaoAtividade.findMany({
+      where: { atividadeId, status: { not: 'CANCELADA' } },
+      include: {
+        atribuidoA: { select: { id: true, nome: true } },
+        atividade: {
+          include: {
+            obraEtapa: {
+              include: {
+                obra: {
+                  select: {
+                    id: true,
+                    codigo: true,
+                    user: { select: { nome: true } },
+                    endereco: {
+                      select: {
+                        logradouro: true,
+                        numero: true,
+                        bairro: true,
+                        cidade: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        checklist: true,
+        separacoes: { include: { itens: true } },
+      },
+      orderBy: { criadoEm: 'asc' },
     });
   }
 

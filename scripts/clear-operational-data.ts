@@ -3,47 +3,29 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Starting deletion of operational data (Atendimentos, Visitas, Agendamentos, Orçamentos, OS, Execução, etc)...');
+  console.log('Starting deletion of operational data (Atendimentos, Visitas, Agendamentos, Orçamentos, Obras, Execução, etc)...');
 
   // Disable foreign key checks to allow clean deletion across circular/complex foreign keys
   await prisma.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0;');
 
   const tablesToClear = [
-    // Execution & Checklist
-    'checklist_execucao',
-    'atividades_os_linhas',
-    'atividades_os',
-
-    // Separation & Items
+    // Execution chain (filhos → pais)
+    'checklist_atividade',
     'separacao_itens',
     'separacoes',
+    'retiradas_equipamentos',
+    'entregas_epi',
+    'execucoes_atividade',
+    'avaliacoes_colaborador',
 
-    // Etapas OS & Materials
-    'etapa_os_materiais',
-    'etapas_os',
+    // Stock, Access & Notifications vinculados à obra/execução
+    'movimentos_estoque',
+    'acessos_cliente',
+    'notificacoes',
 
     // Aditivos & Items
     'aditivo_obra_itens',
     'aditivos_obra',
-
-    // OS Tracking, Signatures, Financial & Access
-    'historicos_posicao',
-    'assinaturas',
-    'pagamentos_os',
-    'acessos_cliente',
-    'notificacoes',
-
-    // Stock & Movement related to OS / operational activity
-    'movimentos_estoque',
-    'retiradas_equipamentos',
-    'entregas_epi',
-
-    // Purchases
-    'compra_itens',
-    'compras',
-
-    // Ordem de Serviço
-    'ordens_servico',
 
     // Obra (child → parent)
     'obras_atividades_materiais',
@@ -51,20 +33,23 @@ async function main() {
     'obras_etapas',
     'obras',
 
-    // Orçamentos & Fichas & Activities
+    // Orçamentos, Fichas, Activities & Despesas
     'orcamento_atividade_materiais',
+    'orcamento_atividade_epis',
     'orcamento_atividades',
+    'orcamento_despesas_adicionais',
     'orcamento_obra_fichas',
     'orcamentos',
 
-    // Visitas & Photos
-    'fotos_visitas',
+    // Visitas & Itens
+    'visita_itens',
     'visitas_tecnicas',
 
     // Agendamentos
     'agendamentos',
 
-    // Atendimentos & Logs
+    // Atendimentos, Itens & Logs
+    'atendimento_itens',
     'atendimento_logs',
     'atendimentos',
   ];

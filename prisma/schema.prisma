@@ -1310,6 +1310,7 @@ model OrcamentoAtividade {
   unidadeId        Int?
   quantidade       Decimal?                     @db.Decimal(10, 3)
   areaM2           Decimal?                     @db.Decimal(10, 2)
+  areaUnidade      String?                      @db.VarChar(10)
   moValorHora      Decimal?                     @db.Decimal(10, 2)
   moPessoas        Int?
   moHoras          Decimal?                     @db.Decimal(10, 2)
@@ -1447,6 +1448,7 @@ model ObraAtividade {
   unidadeId           Int?
   quantidade          Decimal?                @db.Decimal(10, 3)
   areaM2              Decimal?                @db.Decimal(10, 2)
+  areaUnidade         String?                 @db.VarChar(10)
   moValorHora         Decimal?                @db.Decimal(10, 2)
   moPessoas           Int?
   moHoras             Decimal?                @db.Decimal(10, 3)

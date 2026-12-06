@@ -1,0 +1,30 @@
+[
+  {
+    "label": "V1 - Impermeabilização simples (sem despesas)",
+    "atendimentoId": 6,
+    "clienteUserId": 139,
+    "orcamentoId": 5,
+    "obraId": 5
+  },
+  {
+    "label": "V2 - Reforma banheiro (com hospedagem/alimentação)",
+    "atendimentoId": 7,
+    "clienteUserId": 140,
+    "orcamentoId": 6,
+    "obraId": 6
+  },
+  {
+    "label": "V3 - Laje grande + pintura (4 despesas com locação)",
+    "atendimentoId": 8,
+    "clienteUserId": 141,
+    "orcamentoId": 7,
+    "obraId": 7
+  },
+  {
+    "label": "V4 - Reparo localizado (sem despesas, área pequena)",
+    "atendimentoId": 9,
+    "clienteUserId": 142,
+    "orcamentoId": 8,
+    "obraId": 8
+  }
+]

@@ -56,7 +56,7 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
     ]);
   });
 
-  it('rejeita categoria desconhecida, descrição vazia e quantidade não positiva', () => {
+  it('rejeita categoria desconhecida e quantidade/valor inválidos (descrição vazia é aceita)', () => {
     expect(() =>
       criarOrcamentoSchema.parse({
         ...base,
@@ -70,7 +70,8 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
         ],
       }),
     ).toThrow();
-    expect(() =>
+    // descrição é opcional: soma é qtd × valor (a categoria identifica o custo)
+    expect(
       criarOrcamentoSchema.parse({
         ...base,
         despesas: [
@@ -81,8 +82,15 @@ describe('criarOrcamentoSchema — despesas adicionais', () => {
             valorUnitario: 20,
           },
         ],
-      }),
-    ).toThrow();
+      }).despesas,
+    ).toEqual([
+      {
+        categoria: 'COMBUSTIVEL',
+        descricao: '',
+        quantidade: 1,
+        valorUnitario: 20,
+      },
+    ]);
     expect(() =>
       criarOrcamentoSchema.parse({
         ...base,
