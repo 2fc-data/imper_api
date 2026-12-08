@@ -378,6 +378,7 @@ model Orcamento {
   visita             VisitaTecnica?       @relation(fields: [visitaId], references: [id], onDelete: Restrict)
   agendamento        Agendamento?         @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
   obra               Obra?
+  imagens           OrcamentoImagem[]    @relation
 
   @@index([atendimentoId])
   @@index([agendamentoId])
@@ -427,6 +428,30 @@ model AditivoObraItem {
   @@index([servicoItemId], map: "aditivo_obra_itens_servicoItemId_fkey")
   @@index([unidadeId], map: "aditivo_obra_itens_unidadeId_fkey")
   @@map("aditivo_obra_itens")
+}
+
+model OrcamentoImagem {
+  id            Int             @id @default(autoincrement())
+  orcamentoId   Int
+  url           String
+  ordem         Int
+  createdAt     DateTime      @default(now())
+
+  orcamento     Orcamento?    @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@map("orcamento_imagens")
+}
+
+model ObraImagem {
+  id            Int             @id @default(autoincrement())
+  obraId        Int
+  url           String
+  ordem         Int
+  createdAt     DateTime      @default(now())
+
+  obra          Obra          @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@map("obra_imagens")
 }
 
 model Categoria {
@@ -1414,6 +1439,7 @@ model Obra {
   notificacoes        Notificacao[]
   movimentos          MovimentoEstoque[]
   materiaisDespesas   Material[]
+  imagens           ObraImagem[]         @relation
 
   @@index([atendimentoId])
   @@index([status])
@@ -1471,6 +1497,7 @@ model ObraAtividade {
   revisaoRespondidaPorId Int?
   revisaoRespondidaEm DateTime?
   revisaoResposta      String?                 @db.VarChar(1000)
+  imagemId            String?                 @db.VarChar(255) // URL/caminho da imagem da obra (/uploads/obras/...)
   createdAt           DateTime                @default(now())
   updatedAt           DateTime                @updatedAt
   obraEtapa           ObraEtapa               @relation(fields: [obraEtapaId], references: [id], onDelete: Cascade)

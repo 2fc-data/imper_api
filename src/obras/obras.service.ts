@@ -81,6 +81,7 @@ export class ObrasService {
         endereco: true,
         atendimento: true,
         aprovadoPor: { select: { id: true, nome: true } },
+        imagens: { orderBy: { ordem: 'asc' } },
         orcamento: {
           select: {
             id: true,

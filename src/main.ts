@@ -9,6 +9,9 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.useGlobalFilters(new HttpExceptionFilter());
+  // Imagens chegam como data URLs WebP no JSON do orçamento (até 4 fotos).
+  app.useBodyParser('json', { limit: '25mb' });
+  app.useBodyParser('urlencoded', { limit: '25mb', extended: true });
   app.use(new TrimMiddleware().use);
 
   app.setGlobalPrefix('api');

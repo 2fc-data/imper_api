@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppError } from '../lib/errors.js';
@@ -31,6 +34,10 @@ const includeResumo = {
   },
   servicoMarketing: { select: { id: true, titulo: true } },
   ficha: { select: { id: true } },
+  imagens: {
+    orderBy: { ordem: 'asc' as const },
+    select: { id: true, url: true, ordem: true },
+  },
   _count: { select: { atividades: true } },
 } satisfies Prisma.OrcamentoInclude;
 
@@ -41,6 +48,7 @@ const includeDetalhe = {
   servicoMarketing: true,
   obra: true,
   user: true,
+  imagens: { orderBy: { ordem: 'asc' as const } },
   despesas: { orderBy: { ordem: 'asc' as const } },
   atividades: {
     orderBy: { ordem: 'asc' as const },
@@ -170,6 +178,7 @@ export class OrcamentosService {
     await this.validarRefsCabecalho(dto);
     const codigo = await this.gerarCodigo();
     const { linhas, despesas, total } = await this.montarAtividades(dto);
+    const imagens = await this.resolverImagens(dto.imagens);
 
     const validade = dto.validade
       ? new Date(dto.validade)
@@ -193,6 +202,13 @@ export class OrcamentosService {
       criadoPorId: userId,
       atividades: { create: linhas },
       despesas: { create: despesas },
+      ...(imagens && imagens.length > 0
+        ? {
+            imagens: {
+              create: imagens.map((url, ordem) => ({ url, ordem })),
+            },
+          }
+        : {}),
       ...(dto.ficha ? { ficha: { create: { ...dto.ficha } } } : {}),
     };
 
@@ -237,8 +253,16 @@ export class OrcamentosService {
 
     await this.validarRefsCabecalho(dto, { incluirVisita: true });
     const { linhas, despesas, total } = await this.montarAtividades(dto);
+    const imagens = await this.resolverImagens(dto.imagens);
+    const imagensAtuais =
+      imagens === undefined
+        ? []
+        : await this.prisma.orcamentoImagem.findMany({
+            where: { orcamentoId: id },
+            select: { url: true },
+          });
 
-    return this.prisma.$transaction(async (tx) => {
+    const resultado = await this.prisma.$transaction(async (tx) => {
       await tx.orcamento.update({
         where: { id },
         data: {
@@ -280,11 +304,32 @@ export class OrcamentosService {
         });
       }
 
+      if (imagens !== undefined) {
+        await tx.orcamentoImagem.deleteMany({ where: { orcamentoId: id } });
+        for (const [ordem, url] of imagens.entries()) {
+          await tx.orcamentoImagem.create({
+            data: { orcamentoId: id, url, ordem },
+          });
+        }
+      }
+
       return tx.orcamento.findUnique({
         where: { id },
         include: includeDetalhe,
       });
     });
+
+    if (imagens !== undefined) {
+      const mantidas = new Set(imagens);
+      await Promise.all(
+        imagensAtuais
+          .map((i) => i.url)
+          .filter((url) => !mantidas.has(url))
+          .map((url) => this.removerArquivo(url)),
+      );
+    }
+
+    return resultado;
   }
 
   async remover(id: number) {
@@ -294,6 +339,11 @@ export class OrcamentosService {
     if (!orcamento) throw new AppError(404, 'Orçamento não encontrado');
     if (orcamento.status !== 'RASCUNHO')
       throw new AppError(409, 'Só é possível excluir orçamentos em rascunho');
+
+    const imagens = await this.prisma.orcamentoImagem.findMany({
+      where: { orcamentoId: id },
+      select: { url: true },
+    });
 
     await this.prisma.$transaction([
       this.prisma.orcamentoObraFicha.deleteMany({
@@ -305,7 +355,55 @@ export class OrcamentosService {
       }),
       this.prisma.orcamento.delete({ where: { id } }),
     ]);
+
+    await Promise.all(imagens.map((i) => this.removerArquivo(i.url)));
+
     return { ok: true };
+  }
+
+  /**
+   * Converte data URLs WebP recebidas do navegador em arquivos e devolve as
+   * URLs públicas. Caminhos `/uploads/orcamentos/...` já salvos são mantidos
+   * (imagens preservadas na edição). Máximo de 4 imagens por orçamento.
+   */
+  private async resolverImagens(
+    imagens?: string[],
+  ): Promise<string[] | undefined> {
+    if (imagens === undefined) return undefined;
+    const urls: string[] = [];
+    for (const item of imagens.slice(0, 4)) {
+      const valor = item.trim();
+      if (valor.startsWith('data:image/')) {
+        urls.push(await this.salvarImagemDataUrl(valor));
+      } else if (valor.startsWith('/uploads/orcamentos/')) {
+        urls.push(valor);
+      } else {
+        throw new AppError(400, 'Formato de imagem inválido');
+      }
+    }
+    return urls;
+  }
+
+  private async salvarImagemDataUrl(dataUrl: string): Promise<string> {
+    const base64 = dataUrl.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const buffer = Buffer.from(base64, 'base64');
+    if (buffer.length === 0) throw new AppError(400, 'Imagem inválida');
+
+    const dir = path.join(process.cwd(), 'uploads', 'orcamentos');
+    await fs.mkdir(dir, { recursive: true });
+
+    const nome = `${Date.now()}_${randomUUID().slice(0, 8)}.webp`;
+    await fs.writeFile(path.join(dir, nome), buffer);
+    return `/uploads/orcamentos/${nome}`;
+  }
+
+  private async removerArquivo(url: string): Promise<void> {
+    if (!url.startsWith('/uploads/orcamentos/')) return;
+    try {
+      await fs.unlink(path.join(process.cwd(), url.replace(/^\//, '')));
+    } catch {
+      // Arquivo já removido/ausente: nada a fazer.
+    }
   }
 
   private async gerarCodigo(): Promise<string> {
@@ -647,6 +745,7 @@ export class OrcamentosService {
       include: {
         ficha: true,
         obra: { select: { id: true } },
+        imagens: { orderBy: { ordem: 'asc' } },
         atividades: { orderBy: { ordem: 'asc' }, include: { materiais: true } },
       },
     });
@@ -752,6 +851,28 @@ export class OrcamentosService {
             },
           });
         }
+      }
+
+      // Copia as fotos de referência do orçamento para a obra (arquivos
+      // independentes, para não dependerem do ciclo de vida do orçamento).
+      for (const [ordem, imagem] of (orcamento.imagens ?? []).entries()) {
+        let url = imagem.url;
+        try {
+          const origem = path.join(
+            process.cwd(),
+            imagem.url.replace(/^\//, ''),
+          );
+          const dir = path.join(process.cwd(), 'uploads', 'obras');
+          await fs.mkdir(dir, { recursive: true });
+          const nome = `${obra.id}_${Date.now()}_${ordem}.webp`;
+          await fs.copyFile(origem, path.join(dir, nome));
+          url = `/uploads/obras/${nome}`;
+        } catch {
+          // Mantém a URL original se a cópia falhar.
+        }
+        await tx.obraImagem.create({
+          data: { obraId: obra.id, url, ordem },
+        });
       }
 
       const orcamentoAtualizado = await tx.orcamento.findUnique({
