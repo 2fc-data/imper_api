@@ -105,6 +105,12 @@ export const criarOrcamentoSchema = z.object({
   ficha: fichaSchema.optional(),
   atividades: z.array(atividadeSchema).default([]),
   despesas: z.array(despesaSchema).default([]),
+  // Cada item é uma data URL WebP (nova imagem) ou um caminho /uploads/...
+  // já salvo (imagem existente preservada na edição).
+  imagens: z
+    .array(z.string().trim().min(1).max(2_000_000))
+    .max(4, 'Máximo de 4 imagens')
+    .optional(),
 });
 
 export type CriarOrcamentoDto = z.infer<typeof criarOrcamentoSchema>;

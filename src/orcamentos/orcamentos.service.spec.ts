@@ -9,6 +9,8 @@ const mockTx = {
   orcamentoObraFicha: { upsert: vi.fn(), deleteMany: vi.fn() },
   orcamentoAtividade: { deleteMany: vi.fn(), create: vi.fn() },
   orcamentoDespesaAdicional: { deleteMany: vi.fn(), create: vi.fn() },
+  orcamentoImagem: { deleteMany: vi.fn(), create: vi.fn() },
+  obraImagem: { create: vi.fn() },
   etapa: { findMany: vi.fn() },
   etapaOS: { create: vi.fn() },
   atividadeOS: { create: vi.fn() },
@@ -48,6 +50,7 @@ const mockPrisma = {
   orcamentoObraFicha: { deleteMany: vi.fn() },
   orcamentoAtividade: { deleteMany: vi.fn() },
   orcamentoDespesaAdicional: { deleteMany: vi.fn() },
+  orcamentoImagem: { findMany: vi.fn().mockResolvedValue([]) },
   $transaction: vi.fn((arg: any) =>
     typeof arg === 'function' ? arg(mockTx) : Promise.all(arg),
   ),
@@ -598,6 +601,8 @@ describe('OrcamentosService', () => {
       mockTx.orcamentoObraFicha.upsert.mockResolvedValue({});
       mockTx.orcamentoAtividade.deleteMany.mockResolvedValue({ count: 2 });
       mockTx.orcamentoAtividade.create.mockResolvedValue({});
+      mockTx.orcamentoImagem.deleteMany.mockResolvedValue({ count: 0 });
+      mockTx.orcamentoImagem.create.mockResolvedValue({});
       mockTx.orcamento.findUnique.mockResolvedValue({ id: 1 });
     });
 
@@ -656,6 +661,46 @@ describe('OrcamentosService', () => {
           acabamentoPiso: 'CERAMICA',
         }),
       });
+    });
+
+    it('substitui as imagens na ordem enviada quando dto.imagens é informado', async () => {
+      await service.atualizar(1, {
+        ...dtoBase(),
+        imagens: ['/uploads/orcamentos/a.webp', '/uploads/orcamentos/b.webp'],
+      });
+
+      expect(mockTx.orcamentoImagem.deleteMany).toHaveBeenCalledWith({
+        where: { orcamentoId: 1 },
+      });
+      expect(mockTx.orcamentoImagem.create).toHaveBeenCalledTimes(2);
+      expect(mockTx.orcamentoImagem.create).toHaveBeenNthCalledWith(1, {
+        data: { orcamentoId: 1, url: '/uploads/orcamentos/a.webp', ordem: 0 },
+      });
+      expect(mockTx.orcamentoImagem.create).toHaveBeenNthCalledWith(2, {
+        data: { orcamentoId: 1, url: '/uploads/orcamentos/b.webp', ordem: 1 },
+      });
+    });
+
+    it('não toca nas imagens quando dto.imagens está ausente', async () => {
+      const dto = dtoBase();
+      delete dto.imagens;
+      await service.atualizar(1, dto);
+
+      expect(mockTx.orcamentoImagem.deleteMany).not.toHaveBeenCalled();
+      expect(mockTx.orcamentoImagem.create).not.toHaveBeenCalled();
+    });
+
+    it('remove as imagens existentes quando dto.imagens é uma lista vazia', async () => {
+      mockPrisma.orcamentoImagem.findMany.mockResolvedValue([
+        { url: '/uploads/orcamentos/antiga.webp' },
+      ]);
+
+      await service.atualizar(1, { ...dtoBase(), imagens: [] });
+
+      expect(mockTx.orcamentoImagem.deleteMany).toHaveBeenCalledWith({
+        where: { orcamentoId: 1 },
+      });
+      expect(mockTx.orcamentoImagem.create).not.toHaveBeenCalled();
     });
 
     it('lança 409 quando o status não permite edição', async () => {

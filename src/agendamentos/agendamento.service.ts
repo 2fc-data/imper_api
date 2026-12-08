@@ -249,7 +249,19 @@ export class AgendamentoService {
   }
 
   async atualizar(id: number, dto: AtualizarAgendamentoDto) {
-    await this.detalhar(id);
+    const agendamento = await this.detalhar(id);
+
+    // Agendamento já realizado fica bloqueado para edição de dados.
+    // A mudança de status continua permitida via atualizarStatus().
+    if (agendamento.status === 'REALIZADO') {
+      this.logger.warn(
+        `[atualizar] bloqueado: agendamento ${id} já está REALIZADO`,
+      );
+      throw new AppError(
+        409,
+        'Agendamento realizado não pode mais ser editado',
+      );
+    }
 
     const data: Prisma.AgendamentoUncheckedUpdateInput = {};
     if (dto.userId !== undefined) data.userId = Number(dto.userId);

@@ -147,3 +147,50 @@ describe('AgendamentoService (portal)', () => {
     expect(res).toEqual(itens);
   });
 });
+
+describe('AgendamentoService (atualizar bloqueado em REALIZADO)', () => {
+  let service: AgendamentoService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service = new AgendamentoService(mockPrisma as any);
+  });
+
+  it('agendamento REALIZADO → 409 e não chama update', async () => {
+    mockPrisma.agendamento.findUnique.mockResolvedValue({
+      id: 1,
+      status: 'REALIZADO',
+    });
+
+    await expect(
+      service.atualizar(1, { observacoes: 'tentativa' }),
+    ).rejects.toThrow('não pode mais ser editado');
+
+    expect(mockPrisma.agendamento.update).not.toHaveBeenCalled();
+  });
+
+  it('agendamento PENDENTE → atualiza normalmente', async () => {
+    mockPrisma.agendamento.findUnique.mockResolvedValue({
+      id: 1,
+      status: 'PENDENTE',
+    });
+    mockPrisma.agendamento.update.mockResolvedValue({ id: 1 });
+
+    await service.atualizar(1, { observacoes: 'nova obs' });
+
+    expect(mockPrisma.agendamento.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 1 },
+        data: expect.objectContaining({ observacoes: 'nova obs' }),
+      }),
+    );
+  });
+
+  it('agendamento inexistente → 404 (detalhar)', async () => {
+    mockPrisma.agendamento.findUnique.mockResolvedValue(null);
+
+    await expect(service.atualizar(99, {})).rejects.toThrow(
+      'Agendamento não encontrado',
+    );
+  });
+});

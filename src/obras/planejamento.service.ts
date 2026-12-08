@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { config } from '../config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
 import type {
@@ -28,6 +29,10 @@ export class PlanejamentoService {
         endereco: true,
         user: { select: { id: true, nome: true, email: true, telefone: true } },
         orcamento: { select: { id: true, codigo: true, validade: true } },
+        imagens: {
+          orderBy: { ordem: 'asc' },
+          select: { id: true, url: true, ordem: true },
+        },
         etapas: {
           where: { inativo: false },
           orderBy: { ordem: 'asc' },
@@ -201,6 +206,7 @@ export class PlanejamentoService {
           ? `${obra.endereco.logradouro}, ${obra.endereco.numero ?? 'S/N'} - ${obra.endereco.bairro ?? ''}, ${obra.endereco.cidade ?? ''} - ${obra.endereco.estado ?? ''}`
           : 'Endereço não cadastrado',
         etapas: obra.etapas,
+        imagens: obra.imagens,
       },
       catalogos: {
         colaboradores,
@@ -245,6 +251,12 @@ export class PlanejamentoService {
 
       // 2. Processar cada atividade informada
       for (const ativInput of dto.atividades) {
+        const atividadeData: {
+          dataDisparoWhatsapp?: Date | null;
+          statusWhatsapp?: string;
+          imagemId?: string | null;
+        } = {};
+
         if (ativInput.dataDisparoWhatsapp !== undefined) {
           const novaData = ativInput.dataDisparoWhatsapp
             ? new Date(ativInput.dataDisparoWhatsapp)
@@ -256,13 +268,20 @@ export class PlanejamentoService {
           const mudou =
             (atual?.dataDisparoWhatsapp?.getTime() ?? null) !==
             (novaData?.getTime() ?? null);
+          atividadeData.dataDisparoWhatsapp = novaData;
+          // Reagendar invalida o envio anterior da atividade
+          if (mudou) atividadeData.statusWhatsapp = 'PENDENTE';
+        }
+
+        // Imagem opcional vinculada à atividade (independe do agendamento)
+        if (ativInput.imagemId !== undefined) {
+          atividadeData.imagemId = ativInput.imagemId;
+        }
+
+        if (Object.keys(atividadeData).length > 0) {
           await tx.obraAtividade.update({
             where: { id: ativInput.atividadeId },
-            data: {
-              dataDisparoWhatsapp: novaData,
-              // Reagendar invalida o envio anterior da atividade
-              ...(mudou ? { statusWhatsapp: 'PENDENTE' } : {}),
-            },
+            data: atividadeData,
           });
         }
 
@@ -493,6 +512,7 @@ export class PlanejamentoService {
           materiais: string[];
           epis: string[];
           equipamentos: string[];
+          imagemId?: string | null;
         }>;
       }
     >();
@@ -549,12 +569,18 @@ export class PlanejamentoService {
             materiais,
             epis,
             equipamentos,
+            imagemId: ativ.imagemId,
           });
         }
       }
     }
 
     const appUrl = process.env.APP_URL || 'http://localhost:5173';
+    // Converte caminho relativo de upload em URL acessível fora do app
+    const urlAbsoluta = (caminho: string): string => {
+      if (/^(?:https?:)?\/\//.test(caminho)) return caminho;
+      return `${config.publicBaseUrl.replace(/\/$/, '')}${caminho}`;
+    };
     let enviosSucesso = 0;
     const atividadesEnviadas = new Set<string>();
 
@@ -572,7 +598,8 @@ export class PlanejamentoService {
             (t.epis.length ? `\n   🦺 EPIs: ${t.epis.join(', ')}` : '') +
             (t.equipamentos.length
               ? `\n   🛠️ Equipamentos: ${t.equipamentos.join(', ')}`
-              : ''),
+              : '') +
+            (t.imagemId ? `\n   🖼️ Imagem: ${urlAbsoluta(t.imagemId)}` : ''),
         )
         .join('\n\n');
 

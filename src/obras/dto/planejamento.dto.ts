@@ -24,6 +24,7 @@ export const atividadePlanejamentoSchema = z.object({
   materiais: z.array(materialItemSchema).default([]),
   epis: z.array(epiItemSchema).default([]),
   equipamentos: z.array(equipamentoItemSchema).default([]),
+  imagemId: z.string().nullable().optional(), // Referência à imagem da obra (uploads/orcamentos/)
 });
 
 export const salvarPlanejamentoSchema = z.object({

@@ -213,3 +213,31 @@ describe('criarOrcamentoSchema — epis por linha', () => {
     ]);
   });
 });
+
+describe('criarOrcamentoSchema — imagens', () => {
+  it('aceita até 4 imagens e remove espaços das bordas', () => {
+    const parsed = criarOrcamentoSchema.parse({
+      ...base,
+      imagens: [
+        '  data:image/webp;base64,AAAA  ',
+        '/uploads/orcamentos/1_a.webp',
+      ],
+    });
+    expect(parsed.imagens).toEqual([
+      'data:image/webp;base64,AAAA',
+      '/uploads/orcamentos/1_a.webp',
+    ]);
+  });
+
+  it('rejeita mais de 4 imagens e item vazio', () => {
+    expect(() =>
+      criarOrcamentoSchema.parse({
+        ...base,
+        imagens: ['a', 'b', 'c', 'd', 'e'],
+      }),
+    ).toThrow('Máximo de 4 imagens');
+    expect(() =>
+      criarOrcamentoSchema.parse({ ...base, imagens: ['   '] }),
+    ).toThrow();
+  });
+});
