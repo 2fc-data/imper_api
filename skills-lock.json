@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "cronograma-obra": {
+      "source": "heliopaivajr/civil-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cronograma-obra/SKILL.md",
+      "computedHash": "ab23a168ba11c45708d8c8d2a17356179aa424c171352d1205dd3e8c31e1b1f8"
+    }
+  }
+}
