@@ -3,7 +3,7 @@ import { AtendimentoService } from './atendimento.service.js';
 const mockTx = {
   atendimento: { create: vi.fn(), update: vi.fn() },
   atendimentoLog: { create: vi.fn() },
-  user: { findFirst: vi.fn() },
+  user: { findFirst: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
   papelRbac: { findFirst: vi.fn() },
   usuarioPapel: { create: vi.fn() },
 };
@@ -133,6 +133,66 @@ describe('AtendimentoService', () => {
       expect(mockTx.atendimento.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ visitaSolicitada: false }),
+        }),
+      );
+    });
+
+    it('preenche o cpfCnpj do usuário existente quando ele está sem documento', async () => {
+      mockTx.atendimento.create.mockResolvedValue({ id: 1 });
+      await service.criar({
+        canal: 'LOJA',
+        userId: 42,
+        userCpfCnpj: '045.896.246-56',
+      });
+      expect(mockTx.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 42, cpfCnpj: null },
+        data: { cpfCnpj: '04589624656' },
+      });
+      expect(mockTx.atendimento.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userId: 42 }),
+        }),
+      );
+    });
+
+    it('não mexe no cpfCnpj quando o formulário não envia documento', async () => {
+      mockTx.atendimento.create.mockResolvedValue({ id: 1 });
+      await service.criar({ canal: 'LOJA', userId: 42 });
+      expect(mockTx.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('ignora userCpfCnpj vazio ao criar para usuário existente', async () => {
+      mockTx.atendimento.create.mockResolvedValue({ id: 1 });
+      await service.criar({
+        canal: 'LOJA',
+        userId: 42,
+        userCpfCnpj: '   ',
+      });
+      expect(mockTx.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('cria usuário novo com cpfCnpj quando não há userId (ramo inline)', async () => {
+      mockTx.user.findFirst.mockResolvedValue(null);
+      mockTx.user.create.mockResolvedValue({ id: 77 });
+      mockTx.papelRbac.findFirst.mockResolvedValue({ id: 3 });
+      mockTx.atendimento.create.mockResolvedValue({ id: 1 });
+
+      await service.criar({
+        canal: 'LOJA',
+        userName: 'Maria Silva',
+        userTelefone: '(35) 99999-0000',
+        userCpfCnpj: '045.896.246-56',
+      });
+
+      expect(mockTx.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ cpfCnpj: '04589624656' }),
+        }),
+      );
+      expect(mockTx.user.updateMany).not.toHaveBeenCalled();
+      expect(mockTx.atendimento.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userId: 77 }),
         }),
       );
     });

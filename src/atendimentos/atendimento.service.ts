@@ -157,6 +157,7 @@ export class AtendimentoService {
   }) {
     return this.prisma.$transaction(async (tx) => {
       let userId = data.userId ?? null;
+      let usuarioCriadoAgora = false;
 
       // Inline client creation: if no userId but nome+telefone provided, create user
       if (!userId && data.userName && data.userTelefone) {
@@ -202,6 +203,19 @@ export class AtendimentoService {
           }
 
           userId = user.id;
+          usuarioCriadoAgora = true;
+        }
+      }
+
+      // Usuário já existente: guarda o CPF/CNPJ informado no formulário quando
+      // o cadastro estiver sem documento. Nunca sobrescreve o valor existente.
+      if (!usuarioCriadoAgora && userId && data.userCpfCnpj) {
+        const cpfCnpj = data.userCpfCnpj.replace(/\D/g, '');
+        if (cpfCnpj) {
+          await tx.user.updateMany({
+            where: { id: userId, cpfCnpj: null },
+            data: { cpfCnpj },
+          });
         }
       }
 
