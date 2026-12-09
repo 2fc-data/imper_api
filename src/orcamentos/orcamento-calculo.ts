@@ -60,3 +60,46 @@ export function despesaValorTotal(d: DespesaCalculo): number {
 export function despesasValor(d: DespesaCalculo[]): number {
   return round2(d.reduce((acc, x) => acc + despesaValorTotal(x), 0));
 }
+
+export const FORMAS_PAGAMENTO_AVISTA: ReadonlySet<string> = new Set([
+  'DINHEIRO',
+  'CARTAO_DEBITO',
+  'TRANSFERENCIA',
+]);
+
+export type ParcelaCronograma = {
+  numero: number;
+  vencimento: Date;
+  valor: number;
+};
+
+export function gerarCronogramaParcelas(
+  total: number,
+  numeroParcelas: number,
+  dataPrimeiraParcela: Date,
+): ParcelaCronograma[] {
+  const base = round2(total / numeroParcelas);
+  const diaOriginal = dataPrimeiraParcela.getUTCDate();
+  const parcelas: ParcelaCronograma[] = [];
+  for (let i = 0; i < numeroParcelas; i++) {
+    const ano = dataPrimeiraParcela.getUTCFullYear();
+    const mes = dataPrimeiraParcela.getUTCMonth() + i;
+    const alvo = new Date(Date.UTC(ano, mes, 1));
+    const ultimoDia = new Date(
+      Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    const vencimento = new Date(
+      Date.UTC(
+        alvo.getUTCFullYear(),
+        alvo.getUTCMonth(),
+        Math.min(diaOriginal, ultimoDia),
+      ),
+    );
+    const valor =
+      i < numeroParcelas - 1
+        ? base
+        : round2(total - base * (numeroParcelas - 1));
+    parcelas.push({ numero: i + 1, vencimento, valor });
+  }
+  return parcelas;
+}

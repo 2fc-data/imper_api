@@ -19,6 +19,7 @@ const mockTx = {
   separacao: { create: vi.fn() },
   etapaOSMaterial: { upsert: vi.fn() },
   obra: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+  obraParcela: { createMany: vi.fn() },
   obraEtapa: { create: vi.fn() },
   obraAtividade: { create: vi.fn() },
   obraAtividadeMaterial: { create: vi.fn() },
@@ -978,6 +979,28 @@ describe('OrcamentosService', () => {
       };
     }
 
+    function setupAprovarMocks() {
+      mockPrisma.orcamento.findUnique.mockResolvedValue(orcamentoAprovavel());
+      mockTx.obra.findMany.mockResolvedValue([]);
+      mockTx.obra.create.mockResolvedValue({ id: 50, codigo: 'OBR-001' });
+      mockTx.etapa.findMany.mockResolvedValue([
+        { id: 1, nome: 'Preparação', ordem: 1 },
+        { id: 2, nome: 'Execução', ordem: 2 },
+      ]);
+      mockTx.obraEtapa.create.mockResolvedValue({ id: 11 });
+      mockTx.obraAtividade.create.mockResolvedValue({ id: 'obat-1' });
+      mockTx.obraParcela.createMany.mockResolvedValue({ count: 1 });
+      mockTx.orcamento.findUnique.mockResolvedValue({
+        id: 1,
+        status: 'APROVADO',
+      });
+      mockTx.obra.findUnique.mockResolvedValue({
+        id: 50,
+        codigo: 'OBR-001',
+        parcelas: [],
+      });
+    }
+
     it('bloqueia com ANALISE_CRITICA quando risco1 não tem acao1', async () => {
       const orcamento = orcamentoAprovavel();
       orcamento.ficha.risco1 = 'Queda de objetos';
@@ -1023,8 +1046,12 @@ describe('OrcamentosService', () => {
           aprovadoPorId: 99,
           aprovadoEm: expect.any(Date),
           motivoRejeicao: null,
+          formaPagamento: null,
+          numeroParcelas: null,
+          dataPrimeiraParcela: null,
         },
       });
+      expect(mockTx.obraParcela.createMany).not.toHaveBeenCalled();
       expect(mockTx.etapa.findMany).toHaveBeenCalledTimes(1);
       expect(mockTx.obra.create).toHaveBeenCalledTimes(1);
       expect(mockTx.obra.create).toHaveBeenCalledWith({
@@ -1105,6 +1132,268 @@ describe('OrcamentosService', () => {
       });
     });
 
+    it('com pagamento: grava snapshot, copia forma p/ obra e cria parcelas na mesma tx', async () => {
+      mockPrisma.orcamento.findUnique.mockResolvedValue(orcamentoAprovavel());
+
+      mockTx.obra.findMany.mockResolvedValue([]);
+      mockTx.obra.create.mockResolvedValue({ id: 50, codigo: 'OBR-001' });
+      mockTx.etapa.findMany.mockResolvedValue([
+        { id: 1, nome: 'Preparação', ordem: 1 },
+        { id: 2, nome: 'Execução', ordem: 2 },
+      ]);
+      mockTx.obraEtapa.create
+        .mockResolvedValueOnce({ id: 11 })
+        .mockResolvedValueOnce({ id: 12 });
+      mockTx.obraAtividade.create.mockResolvedValue({ id: 'obat-1' });
+      mockTx.obraParcela.createMany.mockResolvedValue({ count: 3 });
+      mockTx.orcamento.findUnique.mockResolvedValue({
+        id: 1,
+        status: 'APROVADO',
+      });
+      const parcelas = [
+        {
+          obraId: 50,
+          numero: 1,
+          vencimento: new Date('2027-01-31T00:00:00.000Z'),
+          valor: 411.52,
+          formaPagamento: 'PIX',
+        },
+        {
+          obraId: 50,
+          numero: 2,
+          vencimento: new Date('2027-02-28T00:00:00.000Z'),
+          valor: 411.52,
+          formaPagamento: 'PIX',
+        },
+        {
+          obraId: 50,
+          numero: 3,
+          vencimento: new Date('2027-03-31T00:00:00.000Z'),
+          valor: 411.52,
+          formaPagamento: 'PIX',
+        },
+      ];
+      mockTx.obra.findUnique.mockResolvedValue({
+        id: 50,
+        codigo: 'OBR-001',
+        parcelas,
+      });
+
+      const res: any = await service.aprovar(1, 7, {
+        formaPagamento: 'PIX',
+        numeroParcelas: 3,
+        dataPrimeiraParcela: '2027-01-31',
+      });
+
+      expect(mockTx.orcamento.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({
+          status: 'APROVADO',
+          formaPagamento: 'PIX',
+          numeroParcelas: 3,
+          dataPrimeiraParcela: new Date('2027-01-31T00:00:00.000Z'),
+        }),
+      });
+      expect(mockTx.obra.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          formaPagamento: 'PIX',
+        }),
+      });
+      expect(mockTx.obraParcela.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            obraId: expect.any(Number),
+            numero: 1,
+            vencimento: new Date('2027-01-31T00:00:00.000Z'),
+            valor: 411.52,
+            formaPagamento: 'PIX',
+          },
+          {
+            obraId: expect.any(Number),
+            numero: 2,
+            vencimento: new Date('2027-02-28T00:00:00.000Z'),
+            valor: 411.52,
+            formaPagamento: 'PIX',
+          },
+          {
+            obraId: expect.any(Number),
+            numero: 3,
+            vencimento: new Date('2027-03-31T00:00:00.000Z'),
+            valor: 411.52,
+            formaPagamento: 'PIX',
+          },
+        ],
+      });
+      expect(res.obra.parcelas).toHaveLength(3);
+    });
+
+    it('defesa: forma à vista com numeroParcelas != 1 → 400 sem escrever', async () => {
+      mockPrisma.orcamento.findUnique.mockResolvedValue(orcamentoAprovavel());
+
+      try {
+        await service.aprovar(1, 7, {
+          formaPagamento: 'DINHEIRO',
+          numeroParcelas: 3,
+          dataPrimeiraParcela: '2027-01-10',
+        } as any);
+        expect.unreachable('deveria lançar AppError');
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(400);
+      }
+      expect(mockTx.orcamento.update).not.toHaveBeenCalled();
+      expect(mockTx.obraParcela.createMany).not.toHaveBeenCalled();
+    });
+
+    it('à vista 1x com pagamento: snapshot numeroParcelas 1 e 1 parcela DINHEIRO', async () => {
+      setupAprovarMocks();
+
+      await service.aprovar(1, 7, {
+        formaPagamento: 'DINHEIRO',
+        numeroParcelas: 1,
+        dataPrimeiraParcela: '2027-01-10',
+      });
+
+      expect(mockTx.orcamento.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({
+          status: 'APROVADO',
+          formaPagamento: 'DINHEIRO',
+          numeroParcelas: 1,
+          dataPrimeiraParcela: new Date('2027-01-10T00:00:00.000Z'),
+        }),
+      });
+      expect(mockTx.obra.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          formaPagamento: 'DINHEIRO',
+        }),
+      });
+      expect(mockTx.obraParcela.createMany).toHaveBeenCalledTimes(1);
+      expect(mockTx.obraParcela.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            obraId: 50,
+            numero: 1,
+            vencimento: new Date('2027-01-10T00:00:00.000Z'),
+            valor: 1234.56,
+            formaPagamento: 'DINHEIRO',
+          },
+        ],
+      });
+    });
+
+    it('defesa (schema): pagamento inválido → 400 sem tx.orcamento.update', async () => {
+      setupAprovarMocks();
+
+      const casosInvalidos: any[] = [
+        // numeroParcelas não inteiro
+        {
+          formaPagamento: 'PIX',
+          numeroParcelas: 2.5,
+          dataPrimeiraParcela: '2027-01-10',
+        },
+        // numeroParcelas acima do máximo
+        {
+          formaPagamento: 'PIX',
+          numeroParcelas: 13,
+          dataPrimeiraParcela: '2027-01-10',
+        },
+        // formaPagamento fora do enum
+        {
+          formaPagamento: 'CHEQUE',
+          numeroParcelas: 2,
+          dataPrimeiraParcela: '2027-01-10',
+        },
+        // data impossível (31 de fevereiro rolaria para março)
+        {
+          formaPagamento: 'PIX',
+          numeroParcelas: 2,
+          dataPrimeiraParcela: '2027-02-31',
+        },
+        // parcial: só a forma, sem parcelas/data
+        { formaPagamento: 'PIX' },
+      ];
+
+      for (const pagamento of casosInvalidos) {
+        try {
+          await service.aprovar(1, 7, pagamento);
+          expect.unreachable('deveria lançar AppError');
+        } catch (e) {
+          expect(e).toBeInstanceOf(AppError);
+          expect((e as AppError).getStatus()).toBe(400);
+        }
+      }
+      expect(mockTx.orcamento.update).not.toHaveBeenCalled();
+      expect(mockTx.obraParcela.createMany).not.toHaveBeenCalled();
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('propaga rejeição do createMany de parcelas (rollback é do Prisma)', async () => {
+      setupAprovarMocks();
+      mockTx.obraParcela.createMany.mockRejectedValueOnce(new Error('boom'));
+
+      await expect(
+        service.aprovar(1, 7, {
+          formaPagamento: 'PIX',
+          numeroParcelas: 3,
+          dataPrimeiraParcela: '2027-01-31',
+        }),
+      ).rejects.toThrow('boom');
+    });
+
+    it('retry de código da obra com pagamento: createMany 1x com 3 parcelas e forma na 2ª tentativa', async () => {
+      setupAprovarMocks();
+      mockTx.obra.create
+        .mockRejectedValueOnce(
+          new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+            code: 'P2002',
+            clientVersion: 'test',
+            meta: { target: ['codigo'] },
+          }),
+        )
+        .mockResolvedValue({ id: 50, codigo: 'OBR-001' });
+
+      await service.aprovar(1, 7, {
+        formaPagamento: 'PIX',
+        numeroParcelas: 3,
+        dataPrimeiraParcela: '2027-01-31',
+      });
+
+      expect(mockTx.obra.create).toHaveBeenCalledTimes(2);
+      expect(mockTx.obra.create).toHaveBeenNthCalledWith(2, {
+        data: expect.objectContaining({
+          codigo: 'OBR-001',
+          formaPagamento: 'PIX',
+        }),
+      });
+      expect(mockTx.obraParcela.createMany).toHaveBeenCalledTimes(1);
+      expect(mockTx.obraParcela.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            obraId: 50,
+            numero: 1,
+            vencimento: new Date('2027-01-31T00:00:00.000Z'),
+            valor: 411.52,
+            formaPagamento: 'PIX',
+          },
+          {
+            obraId: 50,
+            numero: 2,
+            vencimento: new Date('2027-02-28T00:00:00.000Z'),
+            valor: 411.52,
+            formaPagamento: 'PIX',
+          },
+          {
+            obraId: 50,
+            numero: 3,
+            vencimento: new Date('2027-03-31T00:00:00.000Z'),
+            valor: 411.52,
+            formaPagamento: 'PIX',
+          },
+        ],
+      });
+    });
+
     it('lança 409 ao aprovar duas vezes', async () => {
       mockPrisma.orcamento.findUnique.mockResolvedValue({
         ...orcamentoAprovavel(),
@@ -1121,6 +1410,7 @@ describe('OrcamentosService', () => {
         expect((e as AppError).message).toBe('Orçamento já aprovado');
       }
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(mockTx.obraParcela.createMany).not.toHaveBeenCalled();
     });
 
     it('lança 409 e não retorna obra quando a criação da Obra falha', async () => {

@@ -6,10 +6,15 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../lib/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { StatusOrcamento } from '../schemas/enums.js';
+import {
+  aprovarOrcamentoSchema,
+  type PagamentoAprovacaoInput,
+} from '../schemas/orcamentos.js';
 import type { CriarOrcamentoDto } from './dto/orcamentos.dto.js';
 import {
   despesaValorTotal,
   episValor,
+  gerarCronogramaParcelas,
   materiaisValor,
   moValorTotal,
   round2,
@@ -739,7 +744,30 @@ export class OrcamentosService {
     });
   }
 
-  async aprovar(id: number, userId: number) {
+  async aprovar(
+    id: number,
+    userId: number,
+    pagamento?: PagamentoAprovacaoInput,
+  ) {
+    // Defesa em profundidade: reusa o mesmo schema do controller/Zod
+    // (fonte única das regras) e rejeita antes de qualquer escrita.
+    let pagamentoEfetivo: PagamentoAprovacaoInput | undefined;
+    if (pagamento) {
+      const parsed = aprovarOrcamentoSchema.safeParse(pagamento);
+      if (!parsed.success || !parsed.data)
+        throw new AppError(400, 'Dados de pagamento inválidos');
+      pagamentoEfetivo = parsed.data;
+    }
+    const dataPrimeiraParcela = pagamentoEfetivo
+      ? new Date(`${pagamentoEfetivo.dataPrimeiraParcela}T00:00:00.000Z`)
+      : null;
+    if (
+      pagamentoEfetivo &&
+      (!dataPrimeiraParcela || Number.isNaN(dataPrimeiraParcela.getTime()))
+    ) {
+      throw new AppError(400, 'Data da primeira parcela inválida');
+    }
+
     const orcamento = await this.prisma.orcamento.findUnique({
       where: { id },
       include: {
@@ -783,6 +811,9 @@ export class OrcamentosService {
           aprovadoPorId: userId,
           aprovadoEm: new Date(),
           motivoRejeicao: null,
+          formaPagamento: pagamentoEfetivo?.formaPagamento ?? null,
+          numeroParcelas: pagamentoEfetivo?.numeroParcelas ?? null,
+          dataPrimeiraParcela,
         },
       });
 
@@ -794,9 +825,27 @@ export class OrcamentosService {
         urgencia: orcamento.urgencia,
         valorContratado: orcamento.valorTotal,
         observacoes: orcamento.observacoes,
+        formaPagamento: pagamentoEfetivo?.formaPagamento ?? null,
         aprovadoPorId: userId,
         aprovadoEm: new Date(),
       });
+
+      if (pagamentoEfetivo && dataPrimeiraParcela) {
+        const parcelas = gerarCronogramaParcelas(
+          Number(orcamento.valorTotal),
+          pagamentoEfetivo.numeroParcelas,
+          dataPrimeiraParcela,
+        );
+        await tx.obraParcela.createMany({
+          data: parcelas.map((p) => ({
+            obraId: obra.id,
+            numero: p.numero,
+            vencimento: p.vencimento,
+            valor: p.valor,
+            formaPagamento: pagamentoEfetivo.formaPagamento,
+          })),
+        });
+      }
 
       const etapasCanonicas = await tx.etapa.findMany({
         orderBy: { ordem: 'asc' },
@@ -881,6 +930,7 @@ export class OrcamentosService {
       });
       const obraFinal = await tx.obra.findUnique({
         where: { id: obra.id },
+        include: { parcelas: { orderBy: { numero: 'asc' } } },
       });
       return { orcamento: orcamentoAtualizado, obra: obraFinal };
     });

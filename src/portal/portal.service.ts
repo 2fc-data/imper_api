@@ -6,10 +6,26 @@ import { AppError } from '../lib/errors.js';
 import { notificarPapeis } from '../lib/notificacao.js';
 import { OrcamentosService } from '../orcamentos/orcamentos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { PagamentoAprovacaoInput } from '../schemas/orcamentos.js';
 import type {
   AtualizarPerfilInput,
   AvaliarAtividadePortalInput,
 } from '../schemas/portal.js';
+
+const ROTULOS_FORMA: Record<PagamentoAprovacaoInput['formaPagamento'], string> =
+  {
+    DINHEIRO: 'Dinheiro',
+    PIX: 'Pix',
+    BOLETO: 'Boleto',
+    CARTAO_CREDITO: 'Cartão de crédito',
+    CARTAO_DEBITO: 'Cartão de débito',
+    TRANSFERENCIA: 'Transferência',
+  };
+
+function resumoPagamento(pagamento: PagamentoAprovacaoInput): string {
+  const [ano, mes, dia] = pagamento.dataPrimeiraParcela.split('-');
+  return `${ROTULOS_FORMA[pagamento.formaPagamento]}, ${pagamento.numeroParcelas}x, 1ª parcela em ${dia}/${mes}/${ano}`;
+}
 
 @Injectable()
 export class PortalService {
@@ -42,7 +58,11 @@ export class PortalService {
     return this.orcamentos.detalharParaUsuario(userId, id);
   }
 
-  async aprovarOrcamento(userId: number, id: number) {
+  async aprovarOrcamento(
+    userId: number,
+    id: number,
+    pagamento?: PagamentoAprovacaoInput,
+  ) {
     const orcamento = await this.orcamentos.detalharParaUsuario(userId, id);
     if (orcamento.status !== 'ENVIADO') {
       throw new AppError(
@@ -50,12 +70,15 @@ export class PortalService {
         'Somente orçamentos enviados podem ser aprovados pelo cliente',
       );
     }
-    const resultado = await this.orcamentos.aprovar(id, userId);
+    const resultado = await this.orcamentos.aprovar(id, userId, pagamento);
+    const pagamentoResumo = pagamento ? resumoPagamento(pagamento) : undefined;
     await this.notificarDecisaoOrcamento(
       orcamento.codigo,
       'APROVADO',
       id,
       resultado.obra?.id,
+      undefined,
+      pagamentoResumo,
     );
     return resultado;
   }
@@ -85,6 +108,7 @@ export class PortalService {
     orcamentoId: number,
     obraId?: number,
     motivo?: string,
+    pagamentoResumo?: string,
   ) {
     const aprovadores = await this.prisma.user.findMany({
       where: {
@@ -108,7 +132,7 @@ export class PortalService {
     const motivoLimpo = motivo?.trim();
     const mensagem =
       decisao === 'APROVADO'
-        ? `O cliente aprovou o orçamento ${codigo}${obraId ? ` e a obra #${obraId} foi gerada` : ''}.`
+        ? `O cliente aprovou o orçamento ${codigo}${obraId ? ` e a obra #${obraId} foi gerada` : ''}.${pagamentoResumo ? ` Pagamento: ${pagamentoResumo}.` : ''}`
         : motivoLimpo
           ? `O cliente recusou o orçamento ${codigo}. Motivo: ${motivoLimpo}`
           : `O cliente recusou o orçamento ${codigo} sem informar motivo.`;

@@ -75,10 +75,10 @@ describe('OrcamentosController', () => {
       mockService.aprovar.mockResolvedValue(resultado);
 
       const req = { user: { id: 99 } } as any;
-      const response = await controller.aprovar('5', req);
+      const response = await controller.aprovar('5', undefined, req);
 
       expect(response).toEqual(resultado);
-      expect(mockService.aprovar).toHaveBeenCalledWith(5, 99);
+      expect(mockService.aprovar).toHaveBeenCalledWith(5, 99, undefined);
     });
   });
 
