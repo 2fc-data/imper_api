@@ -9,6 +9,10 @@ const mockPrisma = {
     create: vi.fn(),
     update: vi.fn(),
   },
+  epi: {
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+  },
 };
 
 const mockLookup = { criarCrud: vi.fn(() => ({})) };
@@ -46,6 +50,7 @@ describe('EquipamentosService', () => {
         { numeroPatrimonio: '2' },
         { numeroPatrimonio: '5' },
       ]);
+      mockPrisma.epi.findMany.mockResolvedValue([]);
 
       const res = await servico().patrimoniosDisponiveis();
       expect(res).toEqual({
@@ -57,6 +62,7 @@ describe('EquipamentosService', () => {
 
     it('retorna proximo=1 quando não há patrimônios cadastrados', async () => {
       mockPrisma.equipamento.findMany.mockResolvedValue([]);
+      mockPrisma.epi.findMany.mockResolvedValue([]);
 
       const res = await servico().patrimoniosDisponiveis();
       expect(res).toEqual({
@@ -64,6 +70,30 @@ describe('EquipamentosService', () => {
         proximo: 1,
         existentes: [],
       });
+    });
+
+    it('não oferece patrimônios já usados por EPIs (sequência compartilhada)', async () => {
+      mockPrisma.equipamento.findMany.mockResolvedValue([
+        { numeroPatrimonio: '2' },
+      ]);
+      mockPrisma.epi.findMany.mockResolvedValue([{ numeroPatrimonio: '3' }]);
+
+      const res = await servico().patrimoniosDisponiveis();
+      expect(res.existentes).toEqual([2, 3]);
+      expect(res.disponiveis).not.toContain(3);
+      expect(res.proximo).toBe(4);
+    });
+
+    it('limita o número de lacunas mesmo com um patrimônio atípico distante', async () => {
+      mockPrisma.equipamento.findMany.mockResolvedValue([
+        { numeroPatrimonio: '60538' },
+      ]);
+      mockPrisma.epi.findMany.mockResolvedValue([]);
+
+      const res = await servico().patrimoniosDisponiveis();
+      expect(res.disponiveis.length).toBeLessThanOrEqual(2000);
+      expect(res.disponiveis).not.toContain(60538);
+      expect(res.proximo).toBe(60539);
     });
   });
 
@@ -94,6 +124,36 @@ describe('EquipamentosService', () => {
       await expect(
         servico().criar({ descricao: 'betoneira', statusId: 1 }),
       ).rejects.toThrow('Equipamento já cadastrado');
+    });
+
+    it('rejeita patrimônio já utilizado por um EPI', async () => {
+      mockPrisma.equipamento.findFirst.mockResolvedValue(null);
+      mockPrisma.epi.findFirst.mockResolvedValue({ id: 7 });
+
+      await expect(
+        servico().criar({
+          descricao: 'ANDAIME',
+          statusId: 1,
+          numeroPatrimonio: '25',
+        }),
+      ).rejects.toThrow('Patrimônio já cadastrado');
+      expect(mockPrisma.equipamento.create).not.toHaveBeenCalled();
+    });
+
+    it('rejeita patrimônio já utilizado por outro equipamento', async () => {
+      mockPrisma.equipamento.findFirst
+        .mockResolvedValueOnce(null) // descrição
+        .mockResolvedValueOnce({ id: 3 }); // patrimônio
+      mockPrisma.epi.findFirst.mockResolvedValue(null);
+
+      await expect(
+        servico().criar({
+          descricao: 'ANDAIME',
+          statusId: 1,
+          numeroPatrimonio: '25',
+        }),
+      ).rejects.toThrow('Patrimônio já cadastrado');
+      expect(mockPrisma.equipamento.create).not.toHaveBeenCalled();
     });
   });
 

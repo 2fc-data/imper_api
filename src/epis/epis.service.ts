@@ -9,6 +9,7 @@ import {
   criarComCodigoSequencial,
 } from '../lib/codigo-sequencial.js';
 import { AppError } from '../lib/errors.js';
+import { patrimonioJaUtilizado } from '../lib/patrimonio.js';
 import { normalize } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -321,6 +322,10 @@ export class EpisService {
       if (exists) throw new AppError(409, 'EPI já cadastrado');
     }
 
+    if (await patrimonioJaUtilizado(this.prisma, payload.numeroPatrimonio)) {
+      throw new AppError(409, 'Patrimônio já cadastrado');
+    }
+
     return criarComCodigoSequencial(
       async () => (await this.proximoCodigo()).codigo,
       (codigo) =>
@@ -346,6 +351,15 @@ export class EpisService {
         where: { nome: normalize(nomeUpper), NOT: { id } },
       });
       if (exists) throw new AppError(409, 'EPI já cadastrado');
+    }
+
+    if (
+      await patrimonioJaUtilizado(this.prisma, payload.numeroPatrimonio, {
+        tabela: 'epi',
+        id,
+      })
+    ) {
+      throw new AppError(409, 'Patrimônio já cadastrado');
     }
 
     const nomeValue =

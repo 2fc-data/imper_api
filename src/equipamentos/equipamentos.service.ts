@@ -9,6 +9,7 @@ import {
   criarComCodigoSequencial,
 } from '../lib/codigo-sequencial.js';
 import { AppError } from '../lib/errors.js';
+import { patrimonioJaUtilizado } from '../lib/patrimonio.js';
 import { normalize } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -21,6 +22,15 @@ export type EquipamentoCriarInput =
 export type EquipamentoAtualizarInput = Partial<
   Omit<Prisma.EquipamentoUncheckedCreateInput, 'id' | 'createdAt' | 'updatedAt'>
 >;
+
+/**
+ * Teto de lacunas devolvidas por `patrimoniosDisponiveis`.
+ *
+ * A lista é montada varrendo de 1 até o maior patrimônio cadastrado. Um único
+ * registro atípico (ex.: 60538) inflaria a resposta para dezenas de milhares de
+ * opções e congelaria o `<select>` do formulário.
+ */
+const MAX_LACUNAS = 2000;
 
 @Injectable()
 export class EquipamentosService {
@@ -395,13 +405,21 @@ export class EquipamentosService {
     proximo: number;
     existentes: number[];
   }> {
-    const equipamentos = await this.prisma.equipamento.findMany({
-      where: { numeroPatrimonio: { not: null } },
-      select: { numeroPatrimonio: true },
-    });
+    // A sequência de patrimônio é compartilhada com os EPIs:
+    // números usados em qualquer cadastro ficam indisponíveis aqui.
+    const [equipamentos, epis] = await Promise.all([
+      this.prisma.equipamento.findMany({
+        where: { numeroPatrimonio: { not: null } },
+        select: { numeroPatrimonio: true },
+      }),
+      this.prisma.epi.findMany({
+        where: { numeroPatrimonio: { not: null } },
+        select: { numeroPatrimonio: true },
+      }),
+    ]);
 
     const numerosExistentes = new Set<number>();
-    for (const eq of equipamentos) {
+    for (const eq of [...equipamentos, ...epis]) {
       if (!eq.numeroPatrimonio) continue;
       const num = parseInt(eq.numeroPatrimonio.trim(), 10);
       if (!Number.isNaN(num) && num > 0) {
@@ -421,8 +439,11 @@ export class EquipamentosService {
     const max = ordenados.at(-1) ?? 0;
     const proximo = max + 1;
 
+    // Teto de opções: o select é um dropdown simples e uma lacuna muito
+    // distante (ex.: um patrimônio isolado na casa das dezenas de milhares)
+    // não deve transformar a lista em dezenas de milhares de opções.
     const lacunas: number[] = [];
-    for (let i = 1; i <= max; i++) {
+    for (let i = 1; i <= max && lacunas.length < MAX_LACUNAS; i++) {
       if (!numerosExistentes.has(i)) {
         lacunas.push(i);
       }
@@ -447,6 +468,10 @@ export class EquipamentosService {
       if (exists) throw new AppError(409, 'Equipamento já cadastrado');
     }
 
+    if (await patrimonioJaUtilizado(this.prisma, payload.numeroPatrimonio)) {
+      throw new AppError(409, 'Patrimônio já cadastrado');
+    }
+
     return criarComCodigoSequencial(
       async () => (await this.proximoCodigo()).codigo,
       (codigo) =>
@@ -467,6 +492,15 @@ export class EquipamentosService {
         where: { descricao: normalize(payload.descricao), NOT: { id } },
       });
       if (exists) throw new AppError(409, 'Equipamento já cadastrado');
+    }
+
+    if (
+      await patrimonioJaUtilizado(this.prisma, payload.numeroPatrimonio, {
+        tabela: 'equipamento',
+        id,
+      })
+    ) {
+      throw new AppError(409, 'Patrimônio já cadastrado');
     }
 
     return this.prisma.equipamento.update({
