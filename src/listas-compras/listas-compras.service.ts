@@ -3,9 +3,17 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import type { Prisma, SetorCompra, TipoListaCompra } from '@prisma/client';
+import type {
+  FormaPagamento,
+  MetodoPagamento,
+  Prisma,
+  SetorCompra,
+  TipoListaCompra,
+} from '@prisma/client';
+import { normalize } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ComprarItemInput,
@@ -36,8 +44,25 @@ const INCLUDE_LISTA: Prisma.ListaCompraInclude = {
   aprovadoPor: { select: { id: true, nome: true } },
 };
 
+export interface VerificarEstoqueMinimoInput {
+  tipo: 'MATERIAL' | 'EPI' | 'EQUIPAMENTO';
+  materialId?: number;
+  epiId?: number;
+  equipamentoId?: number;
+  quantidadeMinima: number;
+  /** Estoque real (Material), virtual (EPI) ou disponível do grupo (Equipamento). */
+  saldoAtual: number;
+  usuarioId: number;
+  fornecedorId?: number | null;
+  valorUnitario?: number | null;
+  /** Grupo modelo+marca do equipamento, para dedupe entre ativos do mesmo grupo. */
+  grupoEquipamento?: { modelo: string | null; marcaId: number | null };
+}
+
 @Injectable()
 export class ListasComprasService {
+  private readonly logger = new Logger(ListasComprasService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   private filtroChave(
@@ -127,6 +152,119 @@ export class ListasComprasService {
     return lista;
   }
 
+  /**
+   * Gera (uma única vez por lista aberta) o item automático quando o estoque
+   * atinge a quantidade mínima. Chamado pós-commit pelas saídas de
+   * Material/Separação; nunca deve derrubar a baixa que o disparou — os
+   * chamadores envolvem em try/catch e este método apenas retorna `false`
+   * para os casos "nada a fazer".
+   *
+   * Setor: reutiliza a lista ABERTA/RECUSADA do mês em qualquer setor;
+   * sem nenhuma aberta, cria em LOJA. Quantidade sugerida = déficit até o
+   * mínimo (mínimo 1), editável na lista antes do envio.
+   */
+  async verificarEstoqueMinimo(
+    input: VerificarEstoqueMinimoInput,
+  ): Promise<boolean> {
+    const minima = Number(input.quantidadeMinima);
+    const saldo = Number(input.saldoAtual);
+    if (!Number.isFinite(minima) || minima <= 0) return false;
+    if (!Number.isFinite(saldo) || saldo > minima) return false;
+    if (!input.usuarioId) return false;
+
+    const agora = new Date();
+    const mes = agora.getMonth() + 1;
+    const ano = agora.getFullYear();
+
+    let lista = await this.prisma.listaCompra.findFirst({
+      where: {
+        tipo: input.tipo,
+        mes,
+        ano,
+        tipoDespesaId: null,
+        status: { in: ['ABERTA', 'RECUSADA'] },
+      },
+      orderBy: { id: 'desc' },
+      select: { id: true },
+    });
+    if (!lista) {
+      lista = await this.prisma.listaCompra.create({
+        data: { tipo: input.tipo, setor: 'LOJA', mes, ano, tipoDespesaId: null },
+        select: { id: true },
+      });
+    }
+
+    const jaExiste = await this.itemJaNaLista(lista.id, input);
+    if (jaExiste) return false;
+
+    const quantidade = Math.max(1, minima - saldo);
+    await this.prisma.listaCompraItem.create({
+      data: {
+        listaId: lista.id,
+        materialId: input.materialId ?? null,
+        epiId: input.epiId ?? null,
+        equipamentoId: input.equipamentoId ?? null,
+        quantidade,
+        fornecedorId: input.fornecedorId ?? null,
+        valorUnitario: input.valorUnitario ?? null,
+        adicionadoPorId: input.usuarioId,
+        automatico: true,
+        saldoNoDisparo: saldo,
+        quantidadeMinimaNoDisparo: minima,
+      },
+    });
+    this.logger.log(
+      `Item automático criado na lista ${lista.id} (${input.tipo}): qtd ${quantidade} (saldo ${saldo} <= mínima ${minima})`,
+    );
+    return true;
+  }
+
+  private async itemJaNaLista(
+    listaId: number,
+    input: VerificarEstoqueMinimoInput,
+  ): Promise<boolean> {
+    if (input.materialId) {
+      const item = await this.prisma.listaCompraItem.findUnique({
+        where: { listaId_materialId: { listaId, materialId: input.materialId } },
+        select: { id: true },
+      });
+      return Boolean(item);
+    }
+    if (input.epiId) {
+      const item = await this.prisma.listaCompraItem.findUnique({
+        where: { listaId_epiId: { listaId, epiId: input.epiId } },
+        select: { id: true },
+      });
+      return Boolean(item);
+    }
+    if (input.equipamentoId) {
+      const direto = await this.prisma.listaCompraItem.findUnique({
+        where: {
+          listaId_equipamentoId: { listaId, equipamentoId: input.equipamentoId },
+        },
+        select: { id: true },
+      });
+      if (direto) return true;
+      const grupo = input.grupoEquipamento;
+      if (grupo?.modelo) {
+        const modeloNorm = normalize(grupo.modelo);
+        const itens = await this.prisma.listaCompraItem.findMany({
+          where: { listaId, equipamentoId: { not: null } },
+          select: {
+            equipamento: { select: { modelo: true, marcaId: true } },
+          },
+        });
+        return itens.some(
+          (i) =>
+            i.equipamento?.modelo != null &&
+            normalize(i.equipamento.modelo) === modeloNorm &&
+            i.equipamento.marcaId === grupo.marcaId,
+        );
+      }
+    }
+    return false;
+  }
+
   async salvarItens(
     tipo: TipoListaCompra,
     setor: SetorCompra,
@@ -178,10 +316,32 @@ export class ListasComprasService {
     }
 
     let listaId: number;
-    const ops: Prisma.PrismaPromise<{ count: number }>[] = [];
+    // Itens automáticos (estoque mínimo) sobrevivem ao salvar manual:
+    // só os manuais são substituídos; automáticos presentes no payload
+    // são atualizados no lugar (preservando a flag de origem).
+    const automaticosExistentes = existente
+      ? (existente.itens ?? []).filter((i) => i.automatico)
+      : [];
+    const chaveDe = (r: (typeof resolvidos)[number]) =>
+      r.materialId != null
+        ? `m:${r.materialId}`
+        : r.epiId != null
+          ? `e:${r.epiId}`
+          : `q:${r.equipamentoId}`;
+    const chaveExistente = (i: (typeof automaticosExistentes)[number]) =>
+      i.materialId != null
+        ? `m:${i.materialId}`
+        : i.epiId != null
+          ? `e:${i.epiId}`
+          : `q:${i.equipamentoId}`;
+    const autoPorChave = new Map(
+      automaticosExistentes.map((i) => [chaveExistente(i), i]),
+    );
+    const aCriar = resolvidos.filter((r) => !autoPorChave.has(chaveDe(r)));
+    const aAtualizar = resolvidos.filter((r) => autoPorChave.has(chaveDe(r)));
+
     if (existente) {
       listaId = existente.id;
-      ops.push(this.prisma.listaCompraItem.deleteMany({ where: { listaId } }));
     } else {
       const criada = await this.prisma.listaCompra.create({
         data: { tipo, setor, mes, ano, tipoDespesaId: tDespesaId },
@@ -189,10 +349,28 @@ export class ListasComprasService {
       listaId = criada.id;
     }
 
-    if (resolvidos.length > 0) {
-      ops.push(
-        this.prisma.listaCompraItem.createMany({
-          data: resolvidos.map((r) => ({
+    await this.prisma.$transaction(async (tx) => {
+      if (existente) {
+        await tx.listaCompraItem.deleteMany({
+          where: { listaId, automatico: false },
+        });
+      }
+      for (const r of aAtualizar) {
+        const atual = autoPorChave.get(chaveDe(r));
+        if (!atual) continue;
+        await tx.listaCompraItem.update({
+          where: { id: atual.id },
+          data: {
+            quantidade: r.quantidade,
+            fornecedorId: r.fornecedorId,
+            valorUnitario: r.valorUnitario,
+            dataCompra: r.dataCompra,
+          },
+        });
+      }
+      if (aCriar.length > 0) {
+        await tx.listaCompraItem.createMany({
+          data: aCriar.map((r) => ({
             listaId,
             materialId: r.materialId ?? null,
             epiId: r.epiId ?? null,
@@ -203,13 +381,9 @@ export class ListasComprasService {
             dataCompra: r.dataCompra,
             adicionadoPorId: usuarioId,
           })),
-        }),
-      );
-    }
-
-    if (ops.length > 0) {
-      await this.prisma.$transaction(ops);
-    }
+        });
+      }
+    });
 
     return this.buscarOuFalhar(listaId);
   }
@@ -288,6 +462,8 @@ export class ListasComprasService {
         dataCompra: null,
         compradoPorId: null,
         compradoEm: null,
+        formaPagamento: null,
+        metodoPagamento: null,
       },
     });
     return this.buscarOuFalhar(id);
@@ -462,6 +638,14 @@ export class ListasComprasService {
     const dataCompra = input.dataCompra
       ? new Date(input.dataCompra)
       : (item.dataCompra ?? new Date());
+    const formaPagamento =
+      input.formaPagamento !== undefined
+        ? (input.formaPagamento as FormaPagamento | null)
+        : item.formaPagamento;
+    const metodoPagamento =
+      input.metodoPagamento !== undefined
+        ? (input.metodoPagamento as MetodoPagamento | null)
+        : item.metodoPagamento;
     const r = await this.prisma.listaCompraItem.updateMany({
       where: {
         id: itemId,
@@ -474,6 +658,8 @@ export class ListasComprasService {
         custoReal,
         fornecedorId,
         dataCompra,
+        formaPagamento,
+        metodoPagamento,
         compradoPorId: usuarioId,
         compradoEm: new Date(),
       },

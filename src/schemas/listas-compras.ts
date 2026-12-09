@@ -45,5 +45,20 @@ export const comprarItemSchema = z.object({
   fornecedorId: z.number().int().positive().nullable().optional(),
   valorUnitario: z.number().nonnegative().nullable().optional(),
   dataCompra: dataCompraSchema,
+  formaPagamento: z
+    .enum([
+      'DINHEIRO',
+      'PIX',
+      'CARTAO_CREDITO',
+      'CARTAO_DEBITO',
+      'BOLETO',
+      'TRANSFERENCIA',
+    ])
+    .nullable()
+    .optional(),
+  metodoPagamento: z
+    .enum(['AVISTA', 'APRAZO', 'PARCELADO'])
+    .nullable()
+    .optional(),
 });
 export type ComprarItemInput = z.infer<typeof comprarItemSchema>;

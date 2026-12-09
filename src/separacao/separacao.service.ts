@@ -1,11 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { ListasComprasService } from '../listas-compras/listas-compras.service.js';
 import { AppError } from '../lib/errors.js';
+import { normalize } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class SeparacaoService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(SeparacaoService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly listasCompras?: ListasComprasService,
+  ) {}
 
   private includeComum = {
     executucaoAtividade: {
@@ -143,7 +150,7 @@ export class SeparacaoService {
     const obraId =
       separacao.executucaoAtividade?.atividade?.obraEtapa?.obraId ?? null;
 
-    return this.prisma.$transaction(async (tx) => {
+    const resultado = await this.prisma.$transaction(async (tx) => {
       await this.baixarItemRetirada(tx, {
         separacaoId,
         itemId,
@@ -169,6 +176,15 @@ export class SeparacaoService {
         },
       });
     });
+
+    await this.verificarEstoqueMinimoAposBaixa({
+      materialId: item.materialId,
+      epiId: item.epiId,
+      equipamentoId: item.equipamentoId,
+      usuarioId: dados.registradoPorId,
+    });
+
+    return resultado;
   }
 
   async adicionarItem(
@@ -210,7 +226,7 @@ export class SeparacaoService {
       separacao.executucaoAtividade?.atividade?.obraEtapa?.obraId ?? null;
     const agora = new Date();
 
-    return this.prisma.$transaction(async (tx) => {
+    const resultado = await this.prisma.$transaction(async (tx) => {
       const item = await tx.separacaoItem.create({
         data: {
           separacaoId,
@@ -245,6 +261,180 @@ export class SeparacaoService {
 
       return item;
     });
+
+    if (retirarAgora) {
+      await this.verificarEstoqueMinimoAposBaixa({
+        materialId,
+        epiId,
+        equipamentoId,
+        usuarioId: dados.registradoPorId,
+      });
+    }
+
+    return resultado;
+  }
+
+  /**
+   * Pós-commit da baixa: se o estoque atingiu a quantidade mínima, gera o
+   * item automático na lista de compras do mês. Nunca lança — a baixa já
+   * foi confirmada; qualquer falha aqui vira apenas log.
+   *
+   * - Material: saldo real (`SaldoEstoque`), só `tipo=MATERIAL`.
+   * - EPI: estoque virtual = mínima + conferido em compras − entregas EM_USO.
+   * - Equipamento: disponíveis do grupo (modelo normalizado + marca) =
+   *   ativos do grupo − retiradas EM_USO; item aponta para o 1º ativo do grupo.
+   */
+  private async verificarEstoqueMinimoAposBaixa(dados: {
+    materialId: number | null;
+    epiId: number | null;
+    equipamentoId: number | null;
+    usuarioId: number;
+  }): Promise<void> {
+    if (!this.listasCompras) return;
+    try {
+      if (dados.materialId) {
+        const material = await this.prisma.material.findUnique({
+          where: { id: dados.materialId },
+          select: {
+            tipo: true,
+            quantidadeMinima: true,
+            fornecedorId: true,
+            custoUnitario: true,
+            saldo: { select: { saldo: true } },
+          },
+        });
+        if (material?.tipo === 'MATERIAL') {
+          await this.listasCompras.verificarEstoqueMinimo({
+            tipo: 'MATERIAL',
+            materialId: dados.materialId,
+            quantidadeMinima: Number(material.quantidadeMinima ?? 0),
+            saldoAtual: Number(material.saldo?.saldo ?? 0),
+            usuarioId: dados.usuarioId,
+            fornecedorId: material.fornecedorId ?? null,
+            valorUnitario:
+              material.custoUnitario != null
+                ? Number(material.custoUnitario)
+                : null,
+          });
+        }
+        return;
+      }
+
+      if (dados.epiId) {
+        const epi = await this.prisma.epi.findUnique({
+          where: { id: dados.epiId },
+          select: {
+            quantidadeMinima: true,
+            fornecedorId: true,
+            custoUnitario: true,
+          },
+        });
+        if (!epi) return;
+        const minima = Number(epi.quantidadeMinima ?? 0);
+        const [conferido, emUso] = await Promise.all([
+          this.prisma.listaCompraItem.aggregate({
+            where: { epiId: dados.epiId, status: 'CONFERIDO' },
+            _sum: { quantidade: true },
+          }),
+          this.prisma.entregaEpi.aggregate({
+            where: { epiId: dados.epiId, status: 'EM_USO' },
+            _sum: { quantidade: true },
+          }),
+        ]);
+        const saldoVirtual =
+          minima +
+          Number(conferido._sum.quantidade ?? 0) -
+          Number(emUso._sum.quantidade ?? 0);
+        await this.listasCompras.verificarEstoqueMinimo({
+          tipo: 'EPI',
+          epiId: dados.epiId,
+          quantidadeMinima: minima,
+          saldoAtual: saldoVirtual,
+          usuarioId: dados.usuarioId,
+          fornecedorId: epi.fornecedorId ?? null,
+          valorUnitario:
+            epi.custoUnitario != null ? Number(epi.custoUnitario) : null,
+        });
+        return;
+      }
+
+      if (dados.equipamentoId) {
+        const equipamento = await this.prisma.equipamento.findUnique({
+          where: { id: dados.equipamentoId },
+          select: {
+            ativo: true,
+            modelo: true,
+            marcaId: true,
+            quantidadeMinima: true,
+            fornecedorId: true,
+            custoUnitario: true,
+          },
+        });
+        if (!equipamento) return;
+        const valorUnitario =
+          equipamento.custoUnitario != null
+            ? Number(equipamento.custoUnitario)
+            : null;
+        const modeloNorm = equipamento.modelo
+          ? normalize(equipamento.modelo)
+          : null;
+
+        if (!modeloNorm) {
+          const emUso = await this.prisma.retiradaEquipamento.count({
+            where: { equipamentoId: dados.equipamentoId, status: 'EM_USO' },
+          });
+          await this.listasCompras.verificarEstoqueMinimo({
+            tipo: 'EQUIPAMENTO',
+            equipamentoId: dados.equipamentoId,
+            quantidadeMinima: Number(equipamento.quantidadeMinima ?? 0),
+            saldoAtual: (equipamento.ativo ? 1 : 0) - emUso,
+            usuarioId: dados.usuarioId,
+            fornecedorId: equipamento.fornecedorId ?? null,
+            valorUnitario,
+          });
+          return;
+        }
+
+        const grupo = await this.prisma.equipamento.findMany({
+          where: { ativo: true, marcaId: equipamento.marcaId },
+          select: { id: true, modelo: true, quantidadeMinima: true },
+          orderBy: { id: 'asc' },
+        });
+        const doGrupo = grupo.filter(
+          (g) => g.modelo != null && normalize(g.modelo) === modeloNorm,
+        );
+        const ids = doGrupo.map((g) => g.id);
+        const minimaPropria = Number(equipamento.quantidadeMinima ?? 0);
+        const minimaGrupo = doGrupo.reduce(
+          (acc, g) => Math.max(acc, Number(g.quantidadeMinima ?? 0)),
+          0,
+        );
+        const minima = minimaPropria > 0 ? minimaPropria : minimaGrupo;
+        const emUso =
+          ids.length > 0
+            ? await this.prisma.retiradaEquipamento.count({
+                where: { equipamentoId: { in: ids }, status: 'EM_USO' },
+              })
+            : 0;
+        await this.listasCompras.verificarEstoqueMinimo({
+          tipo: 'EQUIPAMENTO',
+          equipamentoId: ids[0] ?? dados.equipamentoId,
+          quantidadeMinima: minima,
+          saldoAtual: ids.length - emUso,
+          usuarioId: dados.usuarioId,
+          fornecedorId: equipamento.fornecedorId ?? null,
+          valorUnitario,
+          grupoEquipamento: {
+            modelo: equipamento.modelo,
+            marcaId: equipamento.marcaId,
+          },
+        });
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Falha ao verificar estoque mínimo após baixa (material=${dados.materialId} epi=${dados.epiId} equipamento=${dados.equipamentoId}): ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   private async baixarItemRetirada(

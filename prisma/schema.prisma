@@ -813,6 +813,7 @@ model Equipamento {
   descricao           String                @db.VarChar(255)
   modelo              String?               @db.VarChar(120)
   numeroSerie         String?               @db.VarChar(120)
+  quantidadeMinima    Decimal?              @db.Decimal(12, 3)
   custoUnitario       Decimal?              @db.Decimal(12, 2)
   marcaId             Int?
   categoriaId         Int?
@@ -1014,6 +1015,11 @@ model ListaCompraItem {
   fornecedorId    Int?
   dataCompra      DateTime?
   status          StatusItemLista @default(PENDENTE)
+  formaPagamento  FormaPagamento?
+  metodoPagamento MetodoPagamento?
+  automatico      Boolean         @default(false)
+  saldoNoDisparo  Decimal?        @db.Decimal(12, 3)
+  quantidadeMinimaNoDisparo Decimal? @db.Decimal(12, 3)
   adicionadoPorId Int
   compradoPorId   Int?
   compradoEm      DateTime?
@@ -1792,6 +1798,12 @@ enum FormaPagamento {
   CARTAO_DEBITO
   BOLETO
   TRANSFERENCIA
+}
+
+enum MetodoPagamento {
+  AVISTA
+  APRAZO
+  PARCELADO
 }
 
 enum StatusSeparacao {

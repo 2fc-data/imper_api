@@ -361,7 +361,7 @@ describe('ListasComprasService — salvarItens', () => {
     );
 
     expect(mockPrisma.listaCompraItem.deleteMany).toHaveBeenCalledWith({
-      where: { listaId: 5 },
+      where: { listaId: 5, automatico: false },
     });
     expect(mockPrisma.listaCompraItem.createMany).toHaveBeenCalledWith({
       data: [
@@ -379,13 +379,8 @@ describe('ListasComprasService — salvarItens', () => {
       ],
     });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
-    const ops = mockPrisma.$transaction.mock.calls[0][0] as unknown[];
-    expect(ops).toHaveLength(2);
-    expect(ops[0]).toBe(
-      mockPrisma.listaCompraItem.deleteMany.mock.results[0].value,
-    );
-    expect(ops[1]).toBe(
-      mockPrisma.listaCompraItem.createMany.mock.results[0].value,
+    expect(mockPrisma.$transaction.mock.calls[0][0]).toEqual(
+      expect.any(Function),
     );
   });
 });
@@ -417,6 +412,8 @@ describe('transições', () => {
         dataCompra: null,
         compradoPorId: null,
         compradoEm: null,
+        formaPagamento: null,
+        metodoPagamento: null,
       },
     });
   });
