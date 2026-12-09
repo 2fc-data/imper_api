@@ -362,6 +362,8 @@ model Orcamento {
   confirmadoPorUser  Boolean              @default(false)
   dataConfirmacao    DateTime?
   formaPagamento     FormaPagamento?
+  numeroParcelas     Int?
+  dataPrimeiraParcela DateTime?
   tokenConfirmacao   String?              @unique @db.VarChar(64)
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
@@ -1446,10 +1448,26 @@ model Obra {
   movimentos          MovimentoEstoque[]
   materiaisDespesas   Material[]
   imagens           ObraImagem[]         @relation
+  parcelas          ObraParcela[]
 
   @@index([atendimentoId])
   @@index([status])
   @@map("obras")
+}
+
+model ObraParcela {
+  id             Int            @id @default(autoincrement())
+  obraId         Int
+  numero         Int
+  vencimento     DateTime
+  valor          Decimal        @db.Decimal(12, 2)
+  formaPagamento FormaPagamento
+  createdAt      DateTime       @default(now())
+  obra           Obra           @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@unique([obraId, numero])
+  @@index([obraId])
+  @@map("obras_parcelas")
 }
 
 model ObraEtapa {

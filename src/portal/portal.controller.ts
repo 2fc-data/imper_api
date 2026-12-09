@@ -14,6 +14,10 @@ import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { AppError } from '../lib/errors.js';
 import {
+  aprovarOrcamentoSchema,
+  type PagamentoAprovacaoInput,
+} from '../schemas/orcamentos.js';
+import {
   type AtualizarPerfilInput,
   type AvaliarAtividadePortalInput,
   type AvaliarColaboradorPortalInput,
@@ -70,10 +74,16 @@ export class PortalController {
   }
 
   @Post('orcamentos/:id/aprovar')
-  aprovarOrcamento(@CurrentUser() user: UsuarioReq, @Param('id') id: string) {
+  aprovarOrcamento(
+    @CurrentUser() user: UsuarioReq,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(aprovarOrcamentoSchema))
+    body: PagamentoAprovacaoInput | undefined,
+  ) {
     return this.portal.aprovarOrcamento(
       user.id,
       this.parseId(id, 'Orçamento não encontrado'),
+      body,
     );
   }
 

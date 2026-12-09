@@ -15,6 +15,10 @@ import { Permissions } from '../auth/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import type { StatusOrcamento } from '../schemas/enums.js';
+import {
+  aprovarOrcamentoSchema,
+  type PagamentoAprovacaoInput,
+} from '../schemas/orcamentos.js';
 import type { CriarOrcamentoDto, RecusarDto } from './dto/orcamentos.dto.js';
 import { criarOrcamentoSchema, recusarSchema } from './dto/orcamentos.dto.js';
 import { OrcamentosService } from './orcamentos.service.js';
@@ -80,8 +84,13 @@ export class OrcamentosController {
 
   @Post(':id/aprovar')
   @Permissions('aprovar_orcamento')
-  async aprovar(@Param('id') id: string, @Req() req: RequestWithUser) {
-    return this.orcamentosService.aprovar(Number(id), req.user.id);
+  async aprovar(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(aprovarOrcamentoSchema))
+    dto: PagamentoAprovacaoInput | undefined,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.orcamentosService.aprovar(Number(id), req.user.id, dto);
   }
 
   @Post(':id/recusar')

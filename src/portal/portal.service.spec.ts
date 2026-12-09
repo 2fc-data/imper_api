@@ -307,7 +307,7 @@ describe('PortalService', () => {
 
       const res = await criarService().aprovarOrcamento(7, 10);
       expect(res.obra).toEqual({ id: 99, codigo: 'OBR-099' });
-      expect(mockOrcamentos.aprovar).toHaveBeenCalledWith(10, 7);
+      expect(mockOrcamentos.aprovar).toHaveBeenCalledWith(10, 7, undefined);
       expect(mockPrisma.notificacao.createMany).toHaveBeenCalledWith({
         data: [
           expect.objectContaining({
@@ -317,6 +317,59 @@ describe('PortalService', () => {
           }),
         ],
       });
+      const mensagemSemPagamento =
+        mockPrisma.notificacao.createMany.mock.calls[0][0].data[0].mensagem;
+      expect(mensagemSemPagamento).not.toContain('Pagamento:');
+    });
+
+    it('aprovarOrcamento com pagamento inclui forma, parcelas e data na notificação', async () => {
+      mockOrcamentos.detalharParaUsuario.mockResolvedValue({
+        id: 10,
+        codigo: 'ORC-010',
+        status: 'ENVIADO',
+      });
+      mockOrcamentos.aprovar.mockResolvedValue({
+        orcamento: { id: 10, status: 'APROVADO' },
+        obra: { id: 99, codigo: 'OBR-099' },
+      });
+      mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+
+      const pagamento = {
+        formaPagamento: 'CARTAO_CREDITO' as const,
+        numeroParcelas: 12,
+        dataPrimeiraParcela: '2027-02-10',
+      };
+      await criarService().aprovarOrcamento(7, 10, pagamento);
+      expect(mockOrcamentos.aprovar).toHaveBeenCalledWith(10, 7, pagamento);
+      const mensagem =
+        mockPrisma.notificacao.createMany.mock.calls[0][0].data[0].mensagem;
+      expect(mensagem).toBe(
+        'O cliente aprovou o orçamento ORC-010 e a obra #99 foi gerada. Pagamento: Cartão de crédito, 12x, 1ª parcela em 10/02/2027.',
+      );
+    });
+
+    it('aprovarOrcamento com pagamento sem obra gerada mantém período único após o código', async () => {
+      mockOrcamentos.detalharParaUsuario.mockResolvedValue({
+        id: 10,
+        codigo: 'ORC-010',
+        status: 'ENVIADO',
+      });
+      mockOrcamentos.aprovar.mockResolvedValue({
+        orcamento: { id: 10, status: 'APROVADO' },
+      });
+      mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+
+      const pagamento = {
+        formaPagamento: 'CARTAO_CREDITO' as const,
+        numeroParcelas: 12,
+        dataPrimeiraParcela: '2027-02-10',
+      };
+      await criarService().aprovarOrcamento(7, 10, pagamento);
+      const mensagem =
+        mockPrisma.notificacao.createMany.mock.calls[0][0].data[0].mensagem;
+      expect(mensagem).toBe(
+        'O cliente aprovou o orçamento ORC-010. Pagamento: Cartão de crédito, 12x, 1ª parcela em 10/02/2027.',
+      );
     });
 
     it('recusarOrcamento exige status ENVIADO, aceita motivo opcional e notifica admins', async () => {

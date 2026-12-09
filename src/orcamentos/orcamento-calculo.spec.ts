@@ -3,6 +3,7 @@ import {
   despesasValor,
   despesaValorTotal,
   episValor,
+  gerarCronogramaParcelas,
   linhaValorTotal,
   materiaisValor,
   moValorTotal,
@@ -167,5 +168,50 @@ describe('despesaValorTotal / despesasValor', () => {
       ]),
     ).toBe(round2(300 + 135 + 247.6));
     expect(despesasValor([])).toBe(0);
+  });
+});
+
+describe('gerarCronogramaParcelas', () => {
+  it('divide com resto na última e soma exata', () => {
+    const p = gerarCronogramaParcelas(
+      100,
+      3,
+      new Date('2027-01-10T00:00:00.000Z'),
+    );
+    expect(p.map((x) => x.valor)).toEqual([33.33, 33.33, 33.34]);
+    expect(p.reduce((a, x) => a + x.valor, 0)).toBeCloseTo(100, 2);
+    expect(p.map((x) => x.numero)).toEqual([1, 2, 3]);
+  });
+
+  it('faz clamp do dia sem drift (ano bissexto)', () => {
+    const p = gerarCronogramaParcelas(
+      300,
+      3,
+      new Date('2028-01-31T00:00:00.000Z'),
+    );
+    expect(p.map((x) => x.vencimento.toISOString().slice(0, 10))).toEqual([
+      '2028-01-31',
+      '2028-02-29',
+      '2028-03-31',
+    ]);
+  });
+
+  it('aceita 1x e 12x', () => {
+    expect(
+      gerarCronogramaParcelas(250.5, 1, new Date('2027-05-01T00:00:00.000Z')),
+    ).toEqual([
+      {
+        numero: 1,
+        vencimento: new Date('2027-05-01T00:00:00.000Z'),
+        valor: 250.5,
+      },
+    ]);
+    const p12 = gerarCronogramaParcelas(
+      1200,
+      12,
+      new Date('2027-01-15T00:00:00.000Z'),
+    );
+    expect(p12).toHaveLength(12);
+    expect(p12.reduce((a, x) => a + x.valor, 0)).toBeCloseTo(1200, 2);
   });
 });
