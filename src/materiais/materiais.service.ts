@@ -1,13 +1,16 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { StatusMaterial, TipoMaterial } from '@prisma/client';
 import {
   type LookupCrud,
   LookupService,
 } from '../common/services/lookup.service.js';
+import { ListasComprasService } from '../listas-compras/listas-compras.service.js';
 import { AppError } from '../lib/errors.js';
 import { normalize } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -42,6 +45,7 @@ export interface MaterialMovimentoDto {
 
 @Injectable()
 export class MateriaisService {
+  private readonly logger = new Logger(MateriaisService.name);
   private readonly categorias: LookupCrud;
   private readonly subcategorias: LookupCrud;
   private readonly marcas: LookupCrud;
@@ -51,6 +55,7 @@ export class MateriaisService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly lookup: LookupService,
+    @Optional() private readonly listasCompras?: ListasComprasService,
   ) {
     this.categorias = this.lookup.criarCrud(this.prisma.categoria, {
       labelSingular: 'Categoria',
@@ -631,19 +636,19 @@ export class MateriaisService {
       );
     }
 
-    await this.detalhar(id);
+    const material = await this.detalhar(id);
 
-    return this.prisma.$transaction(async (tx) => {
+    const novoSaldo = await this.prisma.$transaction(async (tx) => {
       const saldoAtualObj = await tx.saldoEstoque.findUnique({
         where: { materialId: id },
       });
       const saldoAtual = saldoAtualObj ? Number(saldoAtualObj.saldo) : 0;
-      const novoSaldo = saldoAtual - dto.quantidade;
+      const saldoFinal = saldoAtual - dto.quantidade;
 
       await tx.saldoEstoque.upsert({
         where: { materialId: id },
-        create: { materialId: id, saldo: novoSaldo },
-        update: { saldo: novoSaldo },
+        create: { materialId: id, saldo: saldoFinal },
+        update: { saldo: saldoFinal },
       });
 
       await tx.movimentoEstoque.create({
@@ -651,13 +656,38 @@ export class MateriaisService {
           materialId: id,
           tipo: 'SAIDA',
           quantidade: dto.quantidade,
-          saldoApos: novoSaldo,
+          saldoApos: saldoFinal,
           observacao: dto.observacao || null,
           registradoPorId: userId || null,
         },
       });
 
-      return novoSaldo;
+      return saldoFinal;
     });
+
+    // Pós-commit: estoque mínimo gera item automático na lista de compras.
+    // Despesas Extras ficam de fora (manual). Falha aqui nunca derruba a saída.
+    if (this.listasCompras && material?.tipo === 'MATERIAL' && userId) {
+      try {
+        await this.listasCompras.verificarEstoqueMinimo({
+          tipo: 'MATERIAL',
+          materialId: id,
+          quantidadeMinima: Number(material.quantidadeMinima ?? 0),
+          saldoAtual: novoSaldo,
+          usuarioId: userId,
+          fornecedorId: material.fornecedorId ?? null,
+          valorUnitario:
+            material.custoUnitario != null
+              ? Number(material.custoUnitario)
+              : null,
+        });
+      } catch (err) {
+        this.logger.warn(
+          `Falha ao verificar estoque mínimo do material ${id}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+
+    return novoSaldo;
   }
 }
