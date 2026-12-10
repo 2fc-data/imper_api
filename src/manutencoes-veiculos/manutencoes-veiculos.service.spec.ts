@@ -95,23 +95,26 @@ describe('ManutencoesVeiculosService', () => {
   describe('peças e saída da oficina', () => {
     it('deve somar peças e calcular o total do serviço ao criar', async () => {
       mockPrisma.manutencaoVeiculo.create.mockResolvedValue({ id: 1 });
-      await servico().criar({
-        veiculoId: 1,
-        tipoId: 1,
-        data: '2026-10-01',
-        dataSaida: '2026-10-05',
-        descricao: 'Revisão',
-        custoMaoDeObra: 80,
-        pecas: [
-          {
-            descricao: 'Filtro',
-            acao: 'TROCADA',
-            origem: 'ORIGINAL_NOVA',
-            valor: 100,
-          },
-          { descricao: 'Solda', acao: 'CONSERTADA', valor: 50 },
-        ],
-      });
+      await servico().criar(
+        {
+          veiculoId: 1,
+          tipoId: 1,
+          data: '2026-10-01',
+          dataSaida: '2026-10-05',
+          descricao: 'Revisão',
+          custoMaoDeObra: 80,
+          pecas: [
+            {
+              descricao: 'Filtro',
+              acao: 'TROCADA',
+              origem: 'ORIGINAL_NOVA',
+              valor: 100,
+            },
+            { descricao: 'Solda', acao: 'CONSERTADA', valor: 50 },
+          ],
+        },
+        10,
+      );
 
       expect(mockPrisma.manutencaoVeiculo.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -143,25 +146,31 @@ describe('ManutencoesVeiculosService', () => {
 
     it('deve exigir origem para peça trocada', async () => {
       await expect(
-        servico().criar({
-          veiculoId: 1,
-          tipoId: 1,
-          data: '2026-10-01',
-          descricao: 'Revisão',
-          pecas: [{ descricao: 'Filtro', acao: 'TROCADA' }],
-        }),
+        servico().criar(
+          {
+            veiculoId: 1,
+            tipoId: 1,
+            data: '2026-10-01',
+            descricao: 'Revisão',
+            pecas: [{ descricao: 'Filtro', acao: 'TROCADA' }],
+          },
+          10,
+        ),
       ).rejects.toThrow('Informe a origem da peça trocada "Filtro"');
     });
 
     it('deve rejeitar saída anterior à entrada', async () => {
       await expect(
-        servico().criar({
-          veiculoId: 1,
-          tipoId: 1,
-          data: '2026-10-05',
-          dataSaida: '2026-10-01',
-          descricao: 'Revisão',
-        }),
+        servico().criar(
+          {
+            veiculoId: 1,
+            tipoId: 1,
+            data: '2026-10-05',
+            dataSaida: '2026-10-01',
+            descricao: 'Revisão',
+          },
+          10,
+        ),
       ).rejects.toThrow(
         'A data de saída não pode ser anterior à data de entrada',
       );

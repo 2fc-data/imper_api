@@ -10,9 +10,9 @@ import {
   type LookupCrud,
   LookupService,
 } from '../common/services/lookup.service.js';
-import { ListasComprasService } from '../listas-compras/listas-compras.service.js';
 import { AppError } from '../lib/errors.js';
 import { normalize } from '../lib/utils.js';
+import { ListasComprasService } from '../listas-compras/listas-compras.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export interface MaterialInputDto {

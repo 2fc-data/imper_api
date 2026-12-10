@@ -1,8 +1,13 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { ListasComprasService } from '../listas-compras/listas-compras.service.js';
 import { AppError } from '../lib/errors.js';
 import { normalize } from '../lib/utils.js';
+import { ListasComprasService } from '../listas-compras/listas-compras.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()

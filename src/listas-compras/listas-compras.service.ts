@@ -189,7 +189,13 @@ export class ListasComprasService {
     });
     if (!lista) {
       lista = await this.prisma.listaCompra.create({
-        data: { tipo: input.tipo, setor: 'LOJA', mes, ano, tipoDespesaId: null },
+        data: {
+          tipo: input.tipo,
+          setor: 'LOJA',
+          mes,
+          ano,
+          tipoDespesaId: null,
+        },
         select: { id: true },
       });
     }
@@ -225,7 +231,9 @@ export class ListasComprasService {
   ): Promise<boolean> {
     if (input.materialId) {
       const item = await this.prisma.listaCompraItem.findUnique({
-        where: { listaId_materialId: { listaId, materialId: input.materialId } },
+        where: {
+          listaId_materialId: { listaId, materialId: input.materialId },
+        },
         select: { id: true },
       });
       return Boolean(item);
@@ -240,7 +248,10 @@ export class ListasComprasService {
     if (input.equipamentoId) {
       const direto = await this.prisma.listaCompraItem.findUnique({
         where: {
-          listaId_equipamentoId: { listaId, equipamentoId: input.equipamentoId },
+          listaId_equipamentoId: {
+            listaId,
+            equipamentoId: input.equipamentoId,
+          },
         },
         select: { id: true },
       });
