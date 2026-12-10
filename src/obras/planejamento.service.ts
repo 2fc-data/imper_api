@@ -15,6 +15,56 @@ import type {
   SalvarPlanejamentoInput,
 } from './dto/planejamento.dto.js';
 
+/** Termos do vocabulário que compõem o rótulo de uma atividade. */
+type TermosAtividade = {
+  descricao?: string | null;
+  verbo?: { nome?: string | null } | null;
+  objeto?: { nome?: string | null } | null;
+  local?: { nome?: string | null } | null;
+  caracteristica?: { nome?: string | null } | null;
+};
+
+/**
+ * Monta o texto da atividade para mensagens (WhatsApp, portal do colaborador),
+ * espelhando `montarDescricaoAtividade` do web: verbo + objeto, depois local,
+ * depois característica, anexando a descrição livre quando existir.
+ *
+ * A coluna `descricao` nasce vazia em várias origens (linha de orçamento sem
+ * descrição, atividade criada em branco), então sem este compositor a mensagem
+ * sairia como "1. Início - " sem nada depois do hífen. Retorna '' quando não
+ * há nada a exibir.
+ */
+export function montarRotuloAtividade(ativ: TermosAtividade): string {
+  const termos = [ativ.verbo?.nome, ativ.objeto?.nome]
+    .filter((nome): nome is string => Boolean(nome?.trim()))
+    .join(' ');
+  if (!termos) return ativ.descricao?.trim() ?? '';
+
+  let texto = termos;
+  const local = ativ.local?.nome?.trim();
+  if (local) texto += ` ${local}`;
+  const caracteristica = ativ.caracteristica?.nome?.trim();
+  if (caracteristica) texto += ` — ${caracteristica}`;
+  const descricao = ativ.descricao?.trim();
+  if (descricao) texto += ` · ${descricao}`;
+  return texto;
+}
+
+/** Status de manutenção que mantém o veículo indisponível para alocação. */
+const STATUS_MANUTENCAO_BLOQUEANTES: ReadonlySet<string> = new Set([
+  'PENDENTE',
+  'EM_ANDAMENTO',
+  'AGUARDANDO_APROVACAO',
+]);
+
+/** Normaliza data (string ISO ou Date) para `YYYY-MM-DD` em UTC. */
+function diaISO(valor: Date | string | null | undefined): string | null {
+  if (!valor) return null;
+  const data = typeof valor === 'string' ? new Date(valor) : valor;
+  if (Number.isNaN(data.getTime())) return null;
+  return data.toISOString().slice(0, 10);
+}
+
 @Injectable()
 export class PlanejamentoService {
   constructor(
@@ -157,6 +207,18 @@ export class PlanejamentoService {
             nome: true,
             placa: true,
             modelo: true,
+            // Janelas de manutenção em aberto (usadas para esconder o veículo
+            // do "Veículo Designado" nas datas em que estiver na oficina)
+            manutencoes: {
+              where: {
+                status: { notIn: ['CONCLUIDA', 'CANCELADA'] },
+              },
+              select: {
+                data: true,
+                dataSaida: true,
+                status: true,
+              },
+            },
           },
           orderBy: { nome: 'asc' },
         }),
@@ -234,6 +296,8 @@ export class PlanejamentoService {
     if (!obra) {
       throw new NotFoundException(`Obra ${obraId} não encontrada`);
     }
+
+    await this.validarVeiculosSemManutencao(dto.atividades);
 
     await this.prisma.$transaction(async (tx) => {
       // 1. Atualizar dados gerais da obra
@@ -493,6 +557,65 @@ export class PlanejamentoService {
     return this.obterPlanejamento(obraId);
   }
 
+  /**
+   * Recusa o salvamento quando um veículo designado está em manutenção
+   * na data prevista da atividade — mesma regra do dropdown "Veículo
+   * Designado" no frontend (veiculos-disponiveis.ts).
+   */
+  private async validarVeiculosSemManutencao(
+    atividades: SalvarPlanejamentoInput['atividades'],
+  ) {
+    const alocacoes = atividades.filter(
+      (atividade) => atividade.veiculoId && atividade.dataPrevisao,
+    );
+    if (alocacoes.length === 0) return;
+
+    const veiculoIds = Array.from(
+      new Set(alocacoes.map((atividade) => atividade.veiculoId!)),
+    );
+    const veiculos = await this.prisma.veiculo.findMany({
+      where: { id: { in: veiculoIds } },
+      select: {
+        id: true,
+        nome: true,
+        manutencoes: {
+          where: { status: { notIn: ['CONCLUIDA', 'CANCELADA'] } },
+          select: { data: true, dataSaida: true, status: true },
+        },
+      },
+    });
+
+    for (const alocacao of alocacoes) {
+      const veiculo = veiculos.find((v) => v.id === alocacao.veiculoId);
+      if (!veiculo) continue;
+
+      const alvo = diaISO(alocacao.dataPrevisao!);
+      if (!alvo) continue;
+
+      const emManutencao = veiculo.manutencoes.some((manutencao) => {
+        if (!STATUS_MANUTENCAO_BLOQUEANTES.has(manutencao.status)) {
+          return false;
+        }
+        const inicio = diaISO(manutencao.data);
+        if (!inicio) return false;
+        // Sem data de saída: só o dia da manutenção — exceto manutenção em
+        // andamento, que segue até a conclusão (data de saída preenchida).
+        const fim = diaISO(manutencao.dataSaida) ?? inicio;
+        if (manutencao.status === 'EM_ANDAMENTO' && !manutencao.dataSaida) {
+          return alvo >= inicio;
+        }
+        return alvo >= inicio && alvo <= fim;
+      });
+
+      if (emManutencao) {
+        throw new BadRequestException(
+          `O veículo "${veiculo.nome}" está em manutenção na data prevista ${alvo}. ` +
+            'Escolha outro veículo ou altere a Data Prevista da atividade.',
+        );
+      }
+    }
+  }
+
   async dispararWhatsapp(obraId: number) {
     const dados = await this.obterPlanejamento(obraId);
     const obra = dados.obra;
@@ -561,7 +684,7 @@ export class PlanejamentoService {
 
           registro.tarefas.push({
             atividadeId: ativ.id,
-            descricao: ativ.descricao,
+            descricao: montarRotuloAtividade(ativ),
             etapa: etapa.nome,
             dataPrevisao: exec.dataPrevisao
               ? new Date(exec.dataPrevisao).toLocaleDateString('pt-BR')
@@ -588,23 +711,24 @@ export class PlanejamentoService {
       if (!item.colaborador.telefone) continue;
 
       const tarefasTexto = item.tarefas
-        .map(
-          (t, idx) =>
-            `*${idx + 1}. ${t.etapa} - ${t.descricao}*` +
-            (t.dataPrevisao ? `\n   📅 Data prevista: ${t.dataPrevisao}` : '') +
-            (t.materiais.length
-              ? `\n   📦 Materiais: ${t.materiais.join(', ')}`
-              : '') +
-            (t.epis.length ? `\n   🦺 EPIs: ${t.epis.join(', ')}` : '') +
-            (t.equipamentos.length
-              ? `\n   🛠️ Equipamentos: ${t.equipamentos.join(', ')}`
-              : '') +
-            (t.imagemId ? `\n   🖼️ Imagem: ${urlAbsoluta(t.imagemId)}` : ''),
-        )
+        .map((t, idx) => {
+          const linhas = [`*${idx + 1}. ${t.etapa}*`];
+          if (t.descricao) linhas.push(`   Descrição: ${t.descricao}`);
+          if (t.dataPrevisao) linhas.push(`   Data prevista: ${t.dataPrevisao}`);
+          if (t.materiais.length) {
+            linhas.push(`   Materiais: ${t.materiais.join(', ')}`);
+          }
+          if (t.epis.length) linhas.push(`   EPIs: ${t.epis.join(', ')}`);
+          if (t.equipamentos.length) {
+            linhas.push(`   Equipamentos: ${t.equipamentos.join(', ')}`);
+          }
+          if (t.imagemId) linhas.push(`   Imagem: ${urlAbsoluta(t.imagemId)}`);
+          return linhas.join('\n');
+        })
         .join('\n\n');
 
       const veiculoTexto = item.veiculo
-        ? `🚗 *Veículo designado:* ${item.veiculo.nome} (${item.veiculo.placa})\n`
+        ? `*Veículo designado:* ${item.veiculo.nome} (${item.veiculo.placa})\n`
         : '';
 
       const linkPortal = `${appUrl}/colaborador/tarefas?token=${item.tokenAcesso}`;
@@ -612,10 +736,10 @@ export class PlanejamentoService {
       const mensagem =
         `Olá, *${item.colaborador.nome}*!\n\n` +
         `Você foi escalado para a obra *${obra.codigo}*.\n` +
-        `📍 *Local:* ${obra.enderecoCompleto}\n` +
+        `*Local:* ${obra.enderecoCompleto}\n` +
         veiculoTexto +
-        `\n📋 *Suas Atividades Programadas:*\n\n${tarefasTexto}\n\n` +
-        `✅ *Acesse o link abaixo para marcar as atividades concluídas:*\n` +
+        `\n*Suas Atividades Programadas:*\n\n${tarefasTexto}\n\n` +
+        `*Acesse o link abaixo para marcar as atividades concluídas:*\n` +
         `${linkPortal}`;
 
       const enviado = await this.whatsappService.enviarMensagem(
@@ -696,6 +820,10 @@ export class PlanejamentoService {
         atividade: {
           include: {
             obraEtapa: true,
+            verbo: { select: { id: true, nome: true } },
+            objeto: { select: { id: true, nome: true } },
+            local: { select: { id: true, nome: true } },
+            caracteristica: { select: { id: true, nome: true } },
             execucoes: {
               include: {
                 separacoes: {
@@ -777,7 +905,7 @@ export class PlanejamentoService {
           [];
         return {
           id: ex.id,
-          descricao: ex.atividade.descricao,
+          descricao: montarRotuloAtividade(ex.atividade),
           etapa: ex.atividade.obraEtapa.nome,
           dataPrevisao: ex.dataPrevisao,
           status: ex.status,

@@ -451,6 +451,11 @@ export class ListasComprasService {
         'Somente listas abertas ou recusadas podem ser enviadas',
       );
     }
+    if ((lista.itens ?? []).length === 0) {
+      throw new BadRequestException(
+        'Adicione ao menos um item do catálogo antes de enviar para aprovação',
+      );
+    }
     const r = await this.prisma.listaCompra.updateMany({
       where: { id, status: { in: ['ABERTA', 'RECUSADA'] } },
       data: {

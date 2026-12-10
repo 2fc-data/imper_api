@@ -426,6 +426,18 @@ describe('transições', () => {
     await expect(servico().enviar(5, 9)).rejects.toThrow(ConflictException);
   });
 
+  it('enviar: lança 400 se a lista não tem nenhum item do catálogo', async () => {
+    mockPrisma.listaCompra.findUnique.mockResolvedValue({
+      id: 5,
+      status: 'ABERTA',
+      itens: [],
+    });
+
+    await expect(servico().enviar(5, 9)).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.listaCompra.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.listaCompraItem.updateMany).not.toHaveBeenCalled();
+  });
+
   it('aprovar: ENVIADA → APROVADA e avalia COMPRADA automática', async () => {
     mockPrisma.listaCompra.findUnique
       .mockResolvedValueOnce({ id: 5, status: 'ENVIADA' })
@@ -588,6 +600,7 @@ describe('transições', () => {
     mockPrisma.listaCompra.findUnique.mockResolvedValue({
       id: 5,
       status: 'ABERTA',
+      itens: [{ id: 1 }],
     });
     mockPrisma.listaCompra.updateMany.mockResolvedValue({ count: 0 });
 
