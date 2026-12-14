@@ -46,8 +46,8 @@ describe('listarListaComprasQuerySchema', () => {
 });
 
 describe('salvarItensListaSchema', () => {
-  it('aceita lista vazia e rejeita quantidade zero/negativa ou itemId ausente', () => {
-    expect(salvarItensListaSchema.safeParse({ itens: [] }).success).toBe(true);
+  it('rejeita lista vazia e também quantidade zero/negativa ou itemId ausente', () => {
+    expect(salvarItensListaSchema.safeParse({ itens: [] }).success).toBe(false);
     expect(
       salvarItensListaSchema.safeParse({
         itens: [{ itemId: 1, quantidade: 2.5 }],

@@ -30,7 +30,10 @@ export type ListarListaComprasQueryInput = z.infer<
 
 export const salvarItensListaSchema = z.object({
   tipoDespesaId: z.number().int().positive().optional(),
-  itens: z.array(itemCompraSchema),
+  novaCompra: z.boolean().optional(),
+  itens: z
+    .array(itemCompraSchema)
+    .min(1, 'Adicione ao menos um item do catálogo'),
 });
 export type SalvarItensListaInput = z.infer<typeof salvarItensListaSchema>;
 export type SalvarItemListaInput = z.infer<typeof itemCompraSchema>;

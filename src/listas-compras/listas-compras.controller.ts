@@ -27,7 +27,16 @@ import {
 import { ListasComprasService } from './listas-compras.service.js';
 
 interface RequestWithUser extends Request {
-  user?: { id: number };
+  user?: { id: number; papel?: string; papeis?: string[] };
+}
+
+function usuarioEhAdmin(user?: { papel?: string; papeis?: string[] }): boolean {
+  if (!user) return false;
+  const lista = [...(user.papeis ?? []), ...(user.papel ? [user.papel] : [])];
+  return lista.some((p) => {
+    const n = p.trim().toUpperCase();
+    return n === 'ADMIN' || n === 'ADMINISTRATIVO';
+  });
 }
 
 @Controller('listas-compras')
@@ -66,7 +75,10 @@ export class ListasComprasController {
   @Get('pendentes-aprovacao')
   @Permissions('aprovar_lista_compras')
   async listarPendentesAprovacao(@Req() req: RequestWithUser) {
-    return this.service.listarPendentesAprovacao(req.user?.id ?? 0);
+    return this.service.listarPendentesAprovacao(
+      req.user?.id ?? 0,
+      usuarioEhAdmin(req.user),
+    );
   }
 
   @Get(':id')
@@ -112,7 +124,11 @@ export class ListasComprasController {
   @Post(':id/aprovar')
   @Permissions('aprovar_lista_compras')
   async aprovar(@Param('id') id: string, @Req() req: RequestWithUser) {
-    return this.service.aprovar(Number(id), req.user?.id ?? 0);
+    return this.service.aprovar(
+      Number(id),
+      req.user?.id ?? 0,
+      usuarioEhAdmin(req.user),
+    );
   }
 
   @Post(':id/recusar')
@@ -122,7 +138,12 @@ export class ListasComprasController {
     @Body(new ZodValidationPipe(recusarListaSchema)) body: RecusarListaInput,
     @Req() req: RequestWithUser,
   ) {
-    return this.service.recusar(Number(id), body.motivo, req.user?.id ?? 0);
+    return this.service.recusar(
+      Number(id),
+      body.motivo,
+      req.user?.id ?? 0,
+      usuarioEhAdmin(req.user),
+    );
   }
 
   @Post(':id/itens/:itemId/recusar')

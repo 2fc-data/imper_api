@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { StatusObra } from '@prisma/client';
@@ -619,5 +622,44 @@ export class ObrasService {
     }
 
     return atualizada;
+  }
+
+  async adicionarImagem(obraId: number, dataUrl: string) {
+    const obra = await this.prisma.obra.findUnique({
+      where: { id: obraId },
+      select: { id: true },
+    });
+    if (!obra) throw new AppError(404, 'Obra não encontrada');
+
+    const valor = dataUrl.trim();
+    if (!valor.startsWith('data:image/')) {
+      throw new AppError(400, 'Formato de imagem inválido');
+    }
+
+    const base64 = valor.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const buffer = Buffer.from(base64, 'base64');
+    if (buffer.length === 0) {
+      throw new AppError(400, 'Imagem inválida');
+    }
+
+    const dir = path.join(process.cwd(), 'uploads', 'obras');
+    await fs.mkdir(dir, { recursive: true });
+    const nome = `${Date.now()}_${randomUUID().slice(0, 8)}.webp`;
+    await fs.writeFile(path.join(dir, nome), buffer);
+    const url = `/uploads/obras/${nome}`;
+
+    const ultima = await this.prisma.obraImagem.findFirst({
+      where: { obraId },
+      orderBy: { ordem: 'desc' },
+      select: { ordem: true },
+    });
+
+    return this.prisma.obraImagem.create({
+      data: {
+        obraId,
+        url,
+        ordem: (ultima?.ordem ?? -1) + 1,
+      },
+    });
   }
 }

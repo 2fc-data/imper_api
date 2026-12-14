@@ -187,6 +187,7 @@ export class ListasComprasService {
       orderBy: { id: 'desc' },
       select: { id: true },
     });
+    let listaCriadaAqui = false;
     if (!lista) {
       lista = await this.prisma.listaCompra.create({
         data: {
@@ -198,27 +199,39 @@ export class ListasComprasService {
         },
         select: { id: true },
       });
+      listaCriadaAqui = true;
     }
 
     const jaExiste = await this.itemJaNaLista(lista.id, input);
     if (jaExiste) return false;
 
     const quantidade = Math.max(1, minima - saldo);
-    await this.prisma.listaCompraItem.create({
-      data: {
-        listaId: lista.id,
-        materialId: input.materialId ?? null,
-        epiId: input.epiId ?? null,
-        equipamentoId: input.equipamentoId ?? null,
-        quantidade,
-        fornecedorId: input.fornecedorId ?? null,
-        valorUnitario: input.valorUnitario ?? null,
-        adicionadoPorId: input.usuarioId,
-        automatico: true,
-        saldoNoDisparo: saldo,
-        quantidadeMinimaNoDisparo: minima,
-      },
-    });
+    try {
+      await this.prisma.listaCompraItem.create({
+        data: {
+          listaId: lista.id,
+          materialId: input.materialId ?? null,
+          epiId: input.epiId ?? null,
+          equipamentoId: input.equipamentoId ?? null,
+          quantidade,
+          fornecedorId: input.fornecedorId ?? null,
+          valorUnitario: input.valorUnitario ?? null,
+          adicionadoPorId: input.usuarioId,
+          automatico: true,
+          saldoNoDisparo: saldo,
+          quantidadeMinimaNoDisparo: minima,
+        },
+      });
+    } catch (erro) {
+      // Nunca deixa lista vazia para trás: se o item automático falhou e a
+      // lista foi criada aqui, desfaz a criação antes de propagar o erro.
+      if (listaCriadaAqui) {
+        await this.prisma.listaCompra
+          .deleteMany({ where: { id: lista.id, status: 'ABERTA' } })
+          .catch(() => undefined);
+      }
+      throw erro;
+    }
     this.logger.log(
       `Item automático criado na lista ${lista.id} (${input.tipo}): qtd ${quantidade} (saldo ${saldo} <= mínima ${minima})`,
     );
@@ -289,13 +302,15 @@ export class ListasComprasService {
       tipo === 'DESPESAS_EXTRAS'
         ? (tipoDespesaId ?? input.tipoDespesaId ?? null)
         : null;
-    const existente = await this.buscarEditavel(
-      tipo,
-      setor,
-      mes,
-      ano,
-      tDespesaId ?? undefined,
-    );
+    const existente = input.novaCompra
+      ? null
+      : await this.buscarEditavel(
+          tipo,
+          setor,
+          mes,
+          ano,
+          tDespesaId ?? undefined,
+        );
     if (
       existente &&
       (TRAVADOS as readonly string[]).includes(existente.status)
@@ -350,6 +365,15 @@ export class ListasComprasService {
     );
     const aCriar = resolvidos.filter((r) => !autoPorChave.has(chaveDe(r)));
     const aAtualizar = resolvidos.filter((r) => autoPorChave.has(chaveDe(r)));
+
+    // Regra: lista de compra só existe com item do catálogo. Sem isso a lista
+    // ficaria "ABERTA" vazia na UI ("Nenhum item no rascunho."). Os itens
+    // automáticos (estoque mínimo) já existentes contam como conteúdo.
+    if (automaticosExistentes.length + aCriar.length === 0) {
+      throw new BadRequestException(
+        'Adicione ao menos um item do catálogo: listas de compra vazias não são permitidas.',
+      );
+    }
 
     if (existente) {
       listaId = existente.id;
@@ -485,25 +509,25 @@ export class ListasComprasService {
     return this.buscarOuFalhar(id);
   }
 
-  async listarPendentesAprovacao(usuarioId: number) {
+  async listarPendentesAprovacao(usuarioId: number, isAdmin = false) {
     return this.prisma.listaCompra.findMany({
       where: {
         status: 'ENVIADA',
-        NOT: { enviadoPorId: usuarioId },
+        ...(isAdmin ? {} : { NOT: { enviadoPorId: usuarioId } }),
       },
       include: INCLUDE_LISTA,
       orderBy: { enviadoEm: 'asc' },
     });
   }
 
-  async aprovar(id: number, usuarioId: number) {
+  async aprovar(id: number, usuarioId: number, isAdmin = false) {
     const lista = await this.buscarOuFalhar(id);
     if (lista.status !== 'ENVIADA') {
       throw new ConflictException(
         'Somente listas enviadas podem ser aprovadas',
       );
     }
-    if (lista.enviadoPorId && lista.enviadoPorId === usuarioId) {
+    if (!isAdmin && lista.enviadoPorId && lista.enviadoPorId === usuarioId) {
       throw new ForbiddenException(
         'Você não pode aprovar uma lista enviada por você mesmo',
       );
@@ -541,14 +565,19 @@ export class ListasComprasService {
     return this.buscarOuFalhar(id);
   }
 
-  async recusar(id: number, motivo: string, usuarioId: number) {
+  async recusar(
+    id: number,
+    motivo: string,
+    usuarioId: number,
+    isAdmin = false,
+  ) {
     const lista = await this.buscarOuFalhar(id);
     if (lista.status !== 'ENVIADA') {
       throw new ConflictException(
         'Somente listas enviadas podem ser recusadas',
       );
     }
-    if (lista.enviadoPorId && lista.enviadoPorId === usuarioId) {
+    if (!isAdmin && lista.enviadoPorId && lista.enviadoPorId === usuarioId) {
       throw new ForbiddenException(
         'Você não pode recusar uma lista enviada por você mesmo',
       );

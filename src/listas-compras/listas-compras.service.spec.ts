@@ -19,6 +19,7 @@ const mockPrisma = {
     create: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
   listaCompraItem: {
     findMany: vi.fn(),
@@ -307,18 +308,20 @@ describe('ListasComprasService — salvarItens', () => {
 
   it('cria uma nova rodada quando a rodada anterior já foi comprada', async () => {
     mockPrisma.listaCompra.findFirst.mockResolvedValueOnce(null);
+    mockPrisma.material.findFirst.mockResolvedValue({ id: 7 });
     mockPrisma.listaCompra.create.mockResolvedValue({ id: 11 });
     mockPrisma.listaCompra.findUnique.mockResolvedValueOnce({
       id: 11,
       status: 'ABERTA',
     });
+    mockPrisma.listaCompraItem.createMany.mockResolvedValue({ count: 1 });
 
     const r = await servico().salvarItens(
       'MATERIAL',
       'LOJA',
       3,
       2026,
-      { itens: [] },
+      { itens: [{ itemId: 7, quantidade: 1 }] },
       7,
     );
 
@@ -336,6 +339,53 @@ describe('ListasComprasService — salvarItens', () => {
     expect(mockPrisma.listaCompra.create).toHaveBeenCalledTimes(1);
     expect(mockPrisma.listaCompraItem.deleteMany).not.toHaveBeenCalled();
     expect(r.id).toBe(11);
+  });
+
+  it('cria uma nova compra quando novaCompra=true mesmo havendo lista aberta/enviada', async () => {
+    mockPrisma.material.findFirst.mockResolvedValue({ id: 7 });
+    mockPrisma.listaCompra.create.mockResolvedValue({ id: 22 });
+    mockPrisma.listaCompra.findUnique.mockResolvedValueOnce({
+      id: 22,
+      status: 'ABERTA',
+    });
+    mockPrisma.listaCompraItem.createMany.mockResolvedValue({ count: 1 });
+
+    const r = await servico().salvarItens(
+      'MATERIAL',
+      'LOJA',
+      3,
+      2026,
+      { novaCompra: true, itens: [{ itemId: 7, quantidade: 1 }] },
+      7,
+    );
+
+    expect(mockPrisma.listaCompra.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.listaCompra.create).toHaveBeenCalledTimes(1);
+    expect(r.id).toBe(22);
+  });
+
+  it('rejeita criar lista sem nenhum item do catálogo', async () => {
+    mockPrisma.listaCompra.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      servico().salvarItens('MATERIAL', 'LOJA', 3, 2026, { itens: [] }, 7),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.listaCompra.create).not.toHaveBeenCalled();
+    expect(mockPrisma.listaCompraItem.createMany).not.toHaveBeenCalled();
+  });
+
+  it('rejeita esvaziar uma lista existente (payload sem itens)', async () => {
+    mockPrisma.listaCompra.findFirst.mockResolvedValue({
+      id: 5,
+      status: 'ABERTA',
+      itens: [{ id: 1, automatico: false }],
+    });
+
+    await expect(
+      servico().salvarItens('MATERIAL', 'LOJA', 3, 2026, { itens: [] }, 7),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.listaCompraItem.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.listaCompra.create).not.toHaveBeenCalled();
   });
 
   it('substitui itens (deleteMany + createMany) em lista ABERTA', async () => {
@@ -382,6 +432,48 @@ describe('ListasComprasService — salvarItens', () => {
     expect(mockPrisma.$transaction.mock.calls[0][0]).toEqual(
       expect.any(Function),
     );
+  });
+});
+
+describe('ListasComprasService — verificarEstoqueMinimo', () => {
+  const input = {
+    tipo: 'MATERIAL' as const,
+    materialId: 7,
+    quantidadeMinima: 10,
+    saldoAtual: 4,
+    usuarioId: 1,
+  };
+
+  it('cria a lista (se preciso) e o item automático', async () => {
+    mockPrisma.listaCompra.findFirst.mockResolvedValue(null);
+    mockPrisma.listaCompra.create.mockResolvedValue({ id: 9 });
+    mockPrisma.listaCompraItem.findUnique.mockResolvedValue(null);
+    mockPrisma.listaCompraItem.create.mockResolvedValue({ id: 100 });
+
+    const r = await servico().verificarEstoqueMinimo(input);
+
+    expect(r).toBe(true);
+    expect(mockPrisma.listaCompraItem.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ listaId: 9, quantidade: 6 }),
+      }),
+    );
+    expect(mockPrisma.listaCompra.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('desfaz a lista recém-criada se o item automático falhar', async () => {
+    mockPrisma.listaCompra.findFirst.mockResolvedValue(null);
+    mockPrisma.listaCompra.create.mockResolvedValue({ id: 9 });
+    mockPrisma.listaCompraItem.findUnique.mockResolvedValue(null);
+    mockPrisma.listaCompraItem.create.mockRejectedValue(new Error('boom'));
+    mockPrisma.listaCompra.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(servico().verificarEstoqueMinimo(input)).rejects.toThrow(
+      'boom',
+    );
+    expect(mockPrisma.listaCompra.deleteMany).toHaveBeenCalledWith({
+      where: { id: 9, status: 'ABERTA' },
+    });
   });
 });
 
@@ -765,5 +857,24 @@ describe('transições', () => {
         link: '/compras',
       }),
     });
+  });
+
+  it('aprovar: perfil Admin pode autorizar lista enviada por ele mesmo', async () => {
+    mockPrisma.listaCompra.findUnique
+      .mockResolvedValueOnce({
+        id: 5,
+        status: 'ENVIADA',
+        tipo: 'MATERIAL',
+        setor: 'LOJA',
+        mes: 12,
+        ano: 2026,
+        enviadoPorId: 9,
+      })
+      .mockResolvedValueOnce({ id: 5, status: 'APROVADA' });
+    mockPrisma.listaCompra.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.listaCompraItem.findMany.mockResolvedValue([]);
+
+    const r = await servico().aprovar(5, 9, true);
+    expect(r.status).toBe('APROVADA');
   });
 });

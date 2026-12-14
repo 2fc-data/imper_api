@@ -27,6 +27,7 @@ import {
   salvarCronogramaSchema,
 } from '../schemas/obras.js';
 import type {
+  AdicionarImagemObraInput,
   AtualizarAtividadeObraInput,
   AtualizarEtapaInput,
   AtualizarObraInput,
@@ -37,6 +38,7 @@ import type {
   ResponderRevisaoInput,
   SalvarCronogramaInput,
 } from './dto/obras.dto.js';
+import { adicionarImagemObraSchema } from './dto/obras.dto.js';
 import type { SalvarPlanejamentoInput } from './dto/planejamento.dto.js';
 import { salvarPlanejamentoSchema } from './dto/planejamento.dto.js';
 import { ObrasService } from './obras.service.js';
@@ -218,5 +220,15 @@ export class ObrasController {
   @Permissions('editar_obra')
   async dispararWhatsapp(@Param('id') id: string) {
     return this.planejamentoService.dispararWhatsapp(Number(id));
+  }
+
+  @Post(':id/imagens')
+  @Permissions('editar_obra')
+  async adicionarImagem(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(adicionarImagemObraSchema))
+    dto: AdicionarImagemObraInput,
+  ) {
+    return this.obrasService.adicionarImagem(Number(id), dto.dataUrl);
   }
 }
