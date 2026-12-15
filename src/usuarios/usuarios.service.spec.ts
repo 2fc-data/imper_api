@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { AppError } from '../lib/errors.js';
 import { UsuariosService } from './usuarios.service.js';
 
@@ -7,6 +8,7 @@ const mockPrisma = {
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
   },
   papelRbac: {
     findUnique: vi.fn(),
@@ -19,6 +21,11 @@ const mockPrisma = {
     findMany: vi.fn(),
   },
   endereco: { create: vi.fn() },
+  orcamento: { count: vi.fn() },
+  retiradaEquipamento: { count: vi.fn() },
+  entregaEpi: { count: vi.fn() },
+  obra: { count: vi.fn() },
+  listaCompraItem: { count: vi.fn() },
   $transaction: vi.fn(),
 };
 
@@ -270,5 +277,81 @@ describe('UsuariosService — ativo / ativar_usuario', () => {
         data: expect.objectContaining({ ativo: false }),
       }),
     );
+  });
+});
+
+describe('UsuariosService — excluir', () => {
+  const usuarioExcluivel = { id: 9, nome: 'Ana' };
+
+  function semVinculos() {
+    mockPrisma.orcamento.count.mockResolvedValue(0);
+    mockPrisma.retiradaEquipamento.count.mockResolvedValue(0);
+    mockPrisma.entregaEpi.count.mockResolvedValue(0);
+    mockPrisma.obra.count.mockResolvedValue(0);
+    mockPrisma.listaCompraItem.count.mockResolvedValue(0);
+  }
+
+  it('excluir: bloqueia auto-exclusão', async () => {
+    await expect(servico().excluir(9, { id: 9 })).rejects.toThrow(
+      'não pode excluir seu próprio usuário',
+    );
+    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('excluir: lança 404 quando o usuário não existe', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    try {
+      await servico().excluir(999);
+      expect.fail('deveria ter lançado 404');
+    } catch (e) {
+      expect((e as AppError).getStatus()).toBe(404);
+    }
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('excluir: lança 409 quando há vínculos RESTRICT e não remove', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(usuarioExcluivel);
+    semVinculos();
+    mockPrisma.obra.count.mockResolvedValue(3);
+
+    try {
+      await servico().excluir(9);
+      expect.fail('deveria ter lançado 409');
+    } catch (e) {
+      expect((e as AppError).getStatus()).toBe(409);
+      expect((e as AppError).message).toContain('3 obra(s) aprovada(s)');
+      expect((e as AppError).message).toContain('Desative o usuário');
+    }
+    expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('excluir: remove o usuário quando não há vínculos', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(usuarioExcluivel);
+    semVinculos();
+    mockPrisma.user.delete.mockResolvedValue(usuarioExcluivel);
+
+    await expect(servico().excluir(9)).resolves.toEqual({ ok: true });
+    expect(mockPrisma.user.delete).toHaveBeenCalledWith({ where: { id: 9 } });
+  });
+
+  it('excluir: mapeia P2003 do delete (corrida / tabela legada) para 409', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(usuarioExcluivel);
+    semVinculos();
+    mockPrisma.user.delete.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('FK violation', {
+        code: 'P2003',
+        clientVersion: 'test',
+      }),
+    );
+
+    try {
+      await servico().excluir(9);
+      expect.fail('deveria ter lançado 409');
+    } catch (e) {
+      expect((e as AppError).getStatus()).toBe(409);
+      expect((e as AppError).message).toContain('Desative o usuário');
+    }
   });
 });

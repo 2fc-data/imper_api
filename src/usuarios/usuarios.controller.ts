@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -107,5 +108,14 @@ export class UsuariosController {
     @Body(new ZodValidationPipe(resetarSenhaSchema)) dto: ResetarSenhaDto,
   ) {
     return this.usuariosService.resetarSenha(Number(id), dto.novaSenha);
+  }
+
+  @Delete(':id')
+  @Permissions('excluir_usuario')
+  async excluir(
+    @Param('id') id: string,
+    @Req() req: { user: { id: number; permissoes: string[] } },
+  ) {
+    return this.usuariosService.excluir(Number(id), req.user);
   }
 }

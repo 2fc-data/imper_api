@@ -140,6 +140,11 @@ const PERMISSOES = [
     categoria: 'usuarios',
   },
   {
+    chave: 'excluir_usuario',
+    descricao: 'Excluir usuário',
+    categoria: 'usuarios',
+  },
+  {
     chave: 'ativar_usuario',
     descricao: 'Ativar usuário (definir ativo = true)',
     categoria: 'usuarios',
@@ -195,7 +200,7 @@ const PERMISSOES = [
 
 // ── Mapeamento papel → permissões concedidas ────────────────────────────────
 const PAPEL_PERMISSOES: Record<string, string[]> = {
-  ADMINISTRATIVO: PERMISSOES.map((p) => p.chave), // ADMINISTRATIVO tem tudo (todas as 34)
+  ADMINISTRATIVO: PERMISSOES.map((p) => p.chave), // ADMINISTRATIVO tem tudo (todas as 37)
 
   'SUPERVISOR OBRAS': [
     // Obras & Execução

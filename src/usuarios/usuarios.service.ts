@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { AppError } from '../lib/errors.js';
 import { normalize } from '../lib/utils.js';
@@ -450,6 +450,65 @@ export class UsuariosService {
     if (!user) throw new AppError(404, 'Usuário não encontrado');
     const senhaHash = await bcrypt.hash(novaSenha, 10);
     await this.prisma.user.update({ where: { id }, data: { senhaHash } });
+    return { ok: true };
+  }
+
+  /**
+   * Exclui um usuário. Bloqueia auto-exclusão e vínculos que impedem a
+   * remoção (FKs RESTRICT): nesses casos devolve 409 com o motivo — o usuário
+   * deve ser desativado em vez de excluído.
+   */
+  async excluir(id: number, sessao?: SessaoUsuario & { id?: number }) {
+    if (sessao?.id === id) {
+      throw new AppError(403, 'Você não pode excluir seu próprio usuário');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, nome: true },
+    });
+    if (!user) throw new AppError(404, 'Usuário não encontrado');
+
+    const [orcamentos, retiradas, entregas, obras, itensLista] =
+      await Promise.all([
+        this.prisma.orcamento.count({ where: { criadoPorId: id } }),
+        this.prisma.retiradaEquipamento.count({ where: { colaboradorId: id } }),
+        this.prisma.entregaEpi.count({ where: { colaboradorId: id } }),
+        this.prisma.obra.count({ where: { aprovadoPorId: id } }),
+        this.prisma.listaCompraItem.count({ where: { adicionadoPorId: id } }),
+      ]);
+
+    const motivos: string[] = [];
+    if (orcamentos) motivos.push(`${orcamentos} orçamento(s) criado(s)`);
+    if (retiradas) motivos.push(`${retiradas} retirada(s) de equipamento(s)`);
+    if (entregas) motivos.push(`${entregas} entrega(s) de EPI(s)`);
+    if (obras) motivos.push(`${obras} obra(s) aprovada(s)`);
+    if (itensLista) motivos.push(`${itensLista} item(ns) de lista de compras`);
+
+    if (motivos.length > 0) {
+      throw new AppError(
+        409,
+        `Não foi possível excluir "${user.nome}": vínculo com ${motivos.join(', ')}. Desative o usuário em vez de excluí-lo.`,
+      );
+    }
+
+    try {
+      await this.prisma.user.delete({ where: { id } });
+    } catch (error) {
+      // Rede de segurança: `compras` (tabela legada, fora do Prisma) e
+      // corridas entre os counts acima e o delete — FK RESTRICT devolve P2003.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new AppError(
+          409,
+          `Não foi possível excluir "${user.nome}": o usuário possui vínculos com registros do sistema. Desative o usuário em vez de excluí-lo.`,
+        );
+      }
+      throw error;
+    }
+
     return { ok: true };
   }
 }
