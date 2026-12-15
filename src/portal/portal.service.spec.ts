@@ -393,6 +393,84 @@ describe('PortalService', () => {
         ],
       });
     });
+
+    describe('aprovarOrcamento — sugestões de pagamento', () => {
+      const ENVIADO = {
+        id: 10,
+        codigo: 'ORM-001',
+        status: 'ENVIADO',
+        sugestoesPagamento: [
+          { forma: 'PIX', parcelas: 1, observacao: '' },
+          { forma: 'CARTAO_CREDITO', parcelas: 6, observacao: '' },
+        ],
+      };
+
+      it('sem pagamento havendo sugestões → 400 e não aprova', async () => {
+        mockOrcamentos.detalharParaUsuario.mockResolvedValue(ENVIADO);
+
+        await expect(criarService().aprovarOrcamento(7, 10)).rejects.toThrow(
+          AppError,
+        );
+        expect(mockOrcamentos.aprovar).not.toHaveBeenCalled();
+      });
+
+      it('forma fora das sugeridas → 400', async () => {
+        mockOrcamentos.detalharParaUsuario.mockResolvedValue(ENVIADO);
+
+        await expect(
+          criarService().aprovarOrcamento(7, 10, {
+            formaPagamento: 'BOLETO',
+            numeroParcelas: 1,
+            dataPrimeiraParcela: '2026-12-20',
+          }),
+        ).rejects.toThrow(AppError);
+        expect(mockOrcamentos.aprovar).not.toHaveBeenCalled();
+      });
+
+      it('parcelas diferentes da sugerida (Cartão 6x sugerido, 10x enviado) → 400', async () => {
+        mockOrcamentos.detalharParaUsuario.mockResolvedValue(ENVIADO);
+
+        await expect(
+          criarService().aprovarOrcamento(7, 10, {
+            formaPagamento: 'CARTAO_CREDITO',
+            numeroParcelas: 10,
+            dataPrimeiraParcela: '2026-12-20',
+          }),
+        ).rejects.toThrow(AppError);
+        expect(mockOrcamentos.aprovar).not.toHaveBeenCalled();
+      });
+
+      it('forma+parcelas de uma sugestão válida → aprova', async () => {
+        mockOrcamentos.detalharParaUsuario.mockResolvedValue(ENVIADO);
+        mockOrcamentos.aprovar.mockResolvedValue({
+          orcamento: { id: 10, status: 'APROVADO' },
+        });
+        mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+
+        await criarService().aprovarOrcamento(7, 10, {
+          formaPagamento: 'CARTAO_CREDITO',
+          numeroParcelas: 6,
+          dataPrimeiraParcela: '2026-12-20',
+        });
+        expect(mockOrcamentos.aprovar).toHaveBeenCalled();
+      });
+
+      it('sem sugestões → aprova sem pagamento continua livre', async () => {
+        mockOrcamentos.detalharParaUsuario.mockResolvedValue({
+          id: 10,
+          codigo: 'ORM-002',
+          status: 'ENVIADO',
+          sugestoesPagamento: null,
+        });
+        mockOrcamentos.aprovar.mockResolvedValue({
+          orcamento: { id: 10, status: 'APROVADO' },
+        });
+        mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+
+        await criarService().aprovarOrcamento(7, 10);
+        expect(mockOrcamentos.aprovar).toHaveBeenCalled();
+      });
+    });
   });
 
   describe('avaliação da atividade — reavaliação', () => {

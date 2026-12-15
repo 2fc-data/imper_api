@@ -13,16 +13,35 @@ export function moValorTotal(l: {
   return round2(l.moPessoas * l.moHoras * l.moValorHora);
 }
 
+// Desconto % de bloco (Materiais / EPIs). pct null/undefined/<=0 ⇒ bruto.
+// Espelho obrigatório de imper_web/src/lib/orcamento-calculo.ts.
+export function valorComDesconto(
+  bruto: number,
+  descontoPct: number | null | undefined,
+): number {
+  const pct = descontoPct ?? 0;
+  if (pct <= 0) return bruto;
+  return round2(bruto * (1 - pct / 100));
+}
+
 export function materiaisValor(
   m: { quantidade: number; custoUnitario: number }[],
+  descontoPct?: number | null,
 ): number {
-  return round2(m.reduce((acc, x) => acc + x.quantidade * x.custoUnitario, 0));
+  const bruto = round2(
+    m.reduce((acc, x) => acc + x.quantidade * x.custoUnitario, 0),
+  );
+  return valorComDesconto(bruto, descontoPct);
 }
 
 export function episValor(
   e: { quantidade: number; custoUnitario: number }[],
+  descontoPct?: number | null,
 ): number {
-  return round2(e.reduce((acc, x) => acc + x.quantidade * x.custoUnitario, 0));
+  const bruto = round2(
+    e.reduce((acc, x) => acc + x.quantidade * x.custoUnitario, 0),
+  );
+  return valorComDesconto(bruto, descontoPct);
 }
 
 export function linhaValorTotal(
@@ -33,8 +52,13 @@ export function linhaValorTotal(
   },
   mats: { quantidade: number; custoUnitario: number }[],
   epis: { quantidade: number; custoUnitario: number }[] = [],
+  descontos?: { materiais?: number | null; epis?: number | null },
 ): number {
-  return round2(moValorTotal(l) + materiaisValor(mats) + episValor(epis));
+  return round2(
+    moValorTotal(l) +
+      materiaisValor(mats, descontos?.materiais) +
+      episValor(epis, descontos?.epis),
+  );
 }
 
 export function valorTotalOrcamento(p: {

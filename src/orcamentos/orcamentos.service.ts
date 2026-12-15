@@ -18,6 +18,7 @@ import {
   materiaisValor,
   moValorTotal,
   round2,
+  valorComDesconto,
   valorTotalOrcamento,
 } from './orcamento-calculo.js';
 
@@ -204,6 +205,7 @@ export class OrcamentosService {
       valorTotal: total,
       validade,
       observacoes: dto.observacoes ?? null,
+      sugestoesPagamento: dto.sugestoesPagamento ?? Prisma.DbNull,
       criadoPorId: userId,
       atividades: { create: linhas },
       despesas: { create: despesas },
@@ -281,6 +283,7 @@ export class OrcamentosService {
           valorM2: dto.valorM2 ?? null,
           valorTotal: total,
           observacoes: dto.observacoes ?? null,
+          sugestoesPagamento: dto.sugestoesPagamento ?? Prisma.DbNull,
           ...(dto.validade ? { validade: new Date(dto.validade) } : {}),
         },
       });
@@ -665,8 +668,14 @@ export class OrcamentosService {
           quantidade: e.quantidade,
           custoUnitario: custoEpi(e.epiId, e.custoUnitario),
         }));
-        const matsValor = materiaisValor(matsComCusto);
-        const episVal = episValor(episComCusto);
+        const matsValor = valorComDesconto(
+          materiaisValor(matsComCusto),
+          l.materiaisDescontoPct,
+        );
+        const episVal = valorComDesconto(
+          episValor(episComCusto),
+          l.episDescontoPct,
+        );
         const totalLinha = round2(mo + matsValor + episVal);
         linhasTotais.push(totalLinha);
         return {
@@ -686,6 +695,9 @@ export class OrcamentosService {
           moPessoas: l.moPessoas ?? null,
           moHoras: l.moHoras ?? null,
           moValorTotal: mo,
+          // desconto % do bloco (null = 0); valores abaixo são líquidos
+          materiaisDescontoPct: l.materiaisDescontoPct ?? null,
+          episDescontoPct: l.episDescontoPct ?? null,
           materiaisValor: matsValor,
           episValor: episVal,
           linhaValorTotal: totalLinha,

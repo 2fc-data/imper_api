@@ -4,6 +4,7 @@ import { AtendimentoService } from '../atendimentos/atendimento.service.js';
 import { decorarAtividades, janelaEtapa } from '../lib/cronograma.js';
 import { AppError } from '../lib/errors.js';
 import { notificarPapeis } from '../lib/notificacao.js';
+import { parseSugestoesPagamento } from '../orcamentos/dto/orcamentos.dto.js';
 import { OrcamentosService } from '../orcamentos/orcamentos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { PagamentoAprovacaoInput } from '../schemas/orcamentos.js';
@@ -69,6 +70,21 @@ export class PortalService {
         409,
         'Somente orçamentos enviados podem ser aprovados pelo cliente',
       );
+    }
+    // Restrição do portal (spec 3.6): havendo sugestões, o cliente só aprova
+    // escolhendo entre elas. A rota admin não passa por aqui (permanece livre).
+    const sugestoes = parseSugestoesPagamento(orcamento.sugestoesPagamento);
+    if (sugestoes.length > 0) {
+      const combina =
+        pagamento != null &&
+        sugestoes.some(
+          (s) =>
+            s.forma === pagamento.formaPagamento &&
+            s.parcelas === pagamento.numeroParcelas,
+        );
+      if (!combina) {
+        throw new AppError(400, 'Escolha uma das formas de pagamento sugeridas');
+      }
     }
     const resultado = await this.orcamentos.aprovar(id, userId, pagamento);
     const pagamentoResumo = pagamento ? resumoPagamento(pagamento) : undefined;

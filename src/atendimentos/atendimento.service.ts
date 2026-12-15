@@ -316,18 +316,27 @@ export class AtendimentoService {
     id: number,
     status: StatusAtendimento,
     atendenteId?: number,
+    opcoes?: { ehAdmin?: boolean },
   ) {
     const atual = await this.prisma.atendimento.findUnique({ where: { id } });
     if (!atual) {
       throw new AppError(404, 'Atendimento não encontrado');
     }
 
-    assertAtendimentoAberto(atual.status as StatusCascata);
+    // Admin pode definir qualquer status (inclusive reabrir terminais e
+    // retroceder), ignorando a cascata e a exigência de visita realizada.
+    // A detecção é server-side, no controller, a partir do JWT.
+    if (opcoes?.ehAdmin !== true) {
+      assertAtendimentoAberto(atual.status as StatusCascata);
 
-    if (atual.status !== status) {
-      validarTransicao(atual.status as StatusCascata, status as StatusCascata);
-      if (status === 'ORCAMENTAMENTO' && atual.visitaSolicitada) {
-        await this.assertVisitaRealizada(id);
+      if (atual.status !== status) {
+        validarTransicao(
+          atual.status as StatusCascata,
+          status as StatusCascata,
+        );
+        if (status === 'ORCAMENTAMENTO' && atual.visitaSolicitada) {
+          await this.assertVisitaRealizada(id);
+        }
       }
     }
 

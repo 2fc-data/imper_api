@@ -46,11 +46,19 @@ PREPARE stmt FROM @sql_add_idx_obra;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- Foreign keys
-ALTER TABLE `materiais` DROP FOREIGN KEY IF EXISTS `materiais_tipoDespesaId_fkey`;
+-- Foreign keys (idempotente: compatível com MySQL e MariaDB)
+SET @fk := (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'materiais' AND CONSTRAINT_NAME = 'materiais_tipoDespesaId_fkey' AND CONSTRAINT_TYPE = 'FOREIGN KEY');
+SET @sql := IF(@fk > 0, 'ALTER TABLE `materiais` DROP FOREIGN KEY `materiais_tipoDespesaId_fkey`', 'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 ALTER TABLE `materiais` ADD CONSTRAINT `materiais_tipoDespesaId_fkey` FOREIGN KEY (`tipoDespesaId`) REFERENCES `tipos_despesas`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
-ALTER TABLE `materiais` DROP FOREIGN KEY IF EXISTS `materiais_obraId_fkey`;
+SET @fk := (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'materiais' AND CONSTRAINT_NAME = 'materiais_obraId_fkey' AND CONSTRAINT_TYPE = 'FOREIGN KEY');
+SET @sql := IF(@fk > 0, 'ALTER TABLE `materiais` DROP FOREIGN KEY `materiais_obraId_fkey`', 'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 ALTER TABLE `materiais` ADD CONSTRAINT `materiais_obraId_fkey` FOREIGN KEY (`obraId`) REFERENCES `obras`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AlterTable listas_compras: update enum

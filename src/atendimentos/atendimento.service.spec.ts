@@ -262,6 +262,51 @@ describe('AtendimentoService', () => {
       );
     });
 
+    it('admin: reabre CONCLUIDO → EM_ANDAMENTO com log STATUS', async () => {
+      mockAtual({ status: 'CONCLUIDO' });
+      await service.atualizarStatus(1, 'EM_ANDAMENTO', 7, { ehAdmin: true });
+      expect(mockTx.atendimento.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { status: 'EM_ANDAMENTO' },
+      });
+      expect(mockTx.atendimentoLog.create).toHaveBeenCalledWith({
+        data: {
+          atendimentoId: 1,
+          atendenteId: 7,
+          tipo: 'STATUS',
+          statusDe: 'CONCLUIDO',
+          statusPara: 'EM_ANDAMENTO',
+        },
+      });
+    });
+
+    it('admin: NOVO → ORCAMENTAMENTO sem visita realizada não consulta a visita', async () => {
+      mockAtual({ status: 'NOVO', visitaSolicitada: true });
+      mockPrisma.visitaTecnica.findFirst.mockResolvedValue(null);
+      await service.atualizarStatus(1, 'ORCAMENTAMENTO', 7, { ehAdmin: true });
+      expect(mockPrisma.visitaTecnica.findFirst).not.toHaveBeenCalled();
+      expect(mockTx.atendimento.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { status: 'ORCAMENTAMENTO' },
+      });
+    });
+
+    it('admin: ORCAMENTAMENTO → NOVO (retrocesso fora da cascata)', async () => {
+      mockAtual({ status: 'ORCAMENTAMENTO' });
+      await service.atualizarStatus(1, 'NOVO', 7, { ehAdmin: true });
+      expect(mockTx.atendimento.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { status: 'NOVO' },
+      });
+      expect(mockTx.atendimentoLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tipo: 'STATUS',
+          statusDe: 'ORCAMENTAMENTO',
+          statusPara: 'NOVO',
+        }),
+      });
+    });
+
     it('should update and write STATUS log with transition data', async () => {
       mockAtual({ status: 'NOVO' });
       await service.atualizarStatus(1, 'EM_ANDAMENTO', 7);

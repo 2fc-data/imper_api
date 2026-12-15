@@ -22,7 +22,17 @@ import type {
 import { AtendimentoService } from './atendimento.service.js';
 
 interface RequestWithUser extends Request {
-  user?: { id: number };
+  user?: { id: number; papel?: string; papeis?: string[] };
+}
+
+/** Admin = papel `ADMINISTRATIVO` (legado `ADMIN`), mesmo critério de listas-compras. */
+function usuarioEhAdmin(user?: { papel?: string; papeis?: string[] }): boolean {
+  if (!user) return false;
+  const lista = [...(user.papeis ?? []), ...(user.papel ? [user.papel] : [])];
+  return lista.some((p) => {
+    const n = p.trim().toUpperCase();
+    return n === 'ADMIN' || n === 'ADMINISTRATIVO';
+  });
 }
 
 @Controller('atendimentos')
@@ -109,6 +119,7 @@ export class AtendimentoController {
       Number(id),
       status,
       req.user?.id,
+      { ehAdmin: usuarioEhAdmin(req.user) },
     );
   }
 

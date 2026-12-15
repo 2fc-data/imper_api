@@ -30,6 +30,9 @@ const linhaSchema = cascataIds.extend({
   moValorHora: z.number().min(0).nullable().optional(),
   moPessoas: z.number().int().min(1).nullable().optional(),
   moHoras: z.number().min(0).nullable().optional(),
+  // desconto % do bloco (0 a 100); null/ausente = 0 (sem desconto)
+  materiaisDescontoPct: z.number().min(0).max(100).nullable().optional(),
+  episDescontoPct: z.number().min(0).max(100).nullable().optional(),
   materiais: z.array(materialLinha).default([]),
   epis: z.array(epiLinha).default([]),
 });
@@ -91,6 +94,42 @@ const fichaSchema = z.object({
   acao3: z.string().max(500).nullable().optional(),
 });
 
+// Espelho de ehFormaAVista em imper_web/.../pagamento-aprovacao.ts
+// (a API não importa código do web): formas à vista exigem 1 parcela.
+const FORMAS_AVISTA = new Set(['DINHEIRO', 'CARTAO_DEBITO', 'TRANSFERENCIA']);
+
+// Sugestão de pagamento criada pelo vendedor no passo 2 do wizard.
+export const sugestaoPagamentoSchema = z
+  .object({
+    forma: z.enum([
+      'DINHEIRO',
+      'PIX',
+      'BOLETO',
+      'CARTAO_CREDITO',
+      'CARTAO_DEBITO',
+      'TRANSFERENCIA',
+    ]),
+    parcelas: z.number().int().min(1).max(12),
+    observacao: z.string().trim().max(200).default(''),
+  })
+  .superRefine((s, ctx) => {
+    if (FORMAS_AVISTA.has(s.forma) && s.parcelas !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Forma à vista deve ter 1 parcela',
+        path: ['parcelas'],
+      });
+    }
+  });
+
+export type SugestaoPagamentoDto = z.infer<typeof sugestaoPagamentoSchema>;
+
+/** Lê a coluna JSON `sugestoesPagamento` tolerando null/lixo; [] = nenhuma. */
+export function parseSugestoesPagamento(valor: unknown): SugestaoPagamentoDto[] {
+  const r = z.array(sugestaoPagamentoSchema).safeParse(valor);
+  return r.success ? r.data : [];
+}
+
 export const criarOrcamentoSchema = z.object({
   atendimentoId: z.number().int(),
   visitaId: z.number().int().nullable().optional(),
@@ -110,6 +149,12 @@ export const criarOrcamentoSchema = z.object({
   imagens: z
     .array(z.string().trim().min(1).max(2_000_000))
     .max(4, 'Máximo de 4 imagens')
+    .optional(),
+  // Sugestões do vendedor (passo 2, card 5): máx. 5; ordem do array =
+  // ordem de exibição. Ausente ⇒ servidor limpa (Prisma.DbNull).
+  sugestoesPagamento: z
+    .array(sugestaoPagamentoSchema)
+    .max(5, 'Máximo de 5 sugestões de pagamento')
     .optional(),
 });
 

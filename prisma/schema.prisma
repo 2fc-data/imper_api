@@ -364,6 +364,9 @@ model Orcamento {
   formaPagamento     FormaPagamento?
   numeroParcelas     Int?
   dataPrimeiraParcela DateTime?
+  // Sugestões de pagamento do vendedor (passo 2): array JSON
+  // [{ forma, parcelas, observacao }]; NULL = nenhuma sugestão.
+  sugestoesPagamento Json?
   tokenConfirmacao   String?              @unique @db.VarChar(64)
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
@@ -1347,6 +1350,8 @@ model OrcamentoAtividade {
   moValorHora      Decimal?                     @db.Decimal(10, 2)
   moPessoas        Int?
   moHoras          Decimal?                     @db.Decimal(10, 2)
+  materiaisDescontoPct Decimal?                 @db.Decimal(5, 2) // default null = 0
+  episDescontoPct       Decimal?                 @db.Decimal(5, 2) // default null = 0
   moValorTotal     Decimal                      @default(0) @db.Decimal(12, 2)
   materiaisValor   Decimal                      @default(0) @db.Decimal(12, 2)
   episValor        Decimal                      @default(0) @db.Decimal(12, 2)

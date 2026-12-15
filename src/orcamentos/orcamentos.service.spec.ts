@@ -228,6 +228,40 @@ describe('OrcamentosService', () => {
       expect(result.valorTotal).toBe(2951.4);
     });
 
+    it('aplica desconto % por bloco: persiste o pct e os valores líquidos', async () => {
+      const dto = dtoBase();
+      dto.atividades[0].linhas[0].materiaisDescontoPct = 10;
+      dto.atividades[0].linhas[0].epis = [
+        { epiId: 10, quantidade: 2, custoUnitario: 5 },
+      ];
+      dto.atividades[0].linhas[0].episDescontoPct = 20;
+      mockPrisma.epi.findMany.mockResolvedValue([
+        { id: 10, custoUnitario: null }, // sem cadastro: usa o enviado (5)
+      ]);
+
+      const result: any = await service.criar(dto, 1);
+      const linhas = result.atividades.create;
+
+      // linha 1: MO 350 (intacta) + mats 21 × 0.9 = 18.9 + epis 10 × 0.8 = 8
+      expect(linhas[0]).toMatchObject({
+        materiaisDescontoPct: 10,
+        episDescontoPct: 20,
+        materiaisValor: 18.9,
+        episValor: 8,
+        linhaValorTotal: 376.9,
+      });
+      // snapshot dos itens mantém o preço cheio (desconto é só do bloco)
+      expect(linhas[0].materiais.create).toEqual([
+        { materialId: 1, quantidade: 2, custoUnitario: 10.5 },
+      ]);
+      // linha 2 sem pcts: null e valores cheios (regressão)
+      expect(linhas[1].materiaisDescontoPct).toBeNull();
+      expect(linhas[1].episDescontoPct).toBeNull();
+      expect(linhas[1].linhaValorTotal).toBe(3);
+      // 2550 + 376.9 + 3 = 2929.9
+      expect(result.valorTotal).toBe(2929.9);
+    });
+
     it('não consulta prisma.epi quando nenhuma linha tem epis', async () => {
       await service.criar(dtoBase(), 1);
       expect(mockPrisma.epi.findMany).not.toHaveBeenCalled();
@@ -1481,6 +1515,82 @@ describe('OrcamentosService', () => {
       const res = await service.detalharParaUsuario(7, 10);
       expect(spy).toHaveBeenCalledWith(10);
       expect(res).toEqual({ id: 10, atividades: [] });
+    });
+  });
+
+  describe('sugestoesPagamento — criar/editar', () => {
+    const sugestoes = [
+      { forma: 'PIX' as const, parcelas: 1, observacao: '5%' },
+      { forma: 'CARTAO_CREDITO' as const, parcelas: 6, observacao: '' },
+    ];
+
+    beforeEach(() => {
+      // mocks do caminho criar
+      mockPrisma.atendimento.findUnique.mockResolvedValue({
+        userId: 7,
+        status: 'ORCAMENTAMENTO',
+        visitaSolicitada: false,
+      });
+      mockPrisma.orcamento.findMany.mockResolvedValue([{ codigo: 'ORM-005' }]);
+      mockPrisma.material.findMany.mockResolvedValue([
+        { id: 1, custoUnitario: 10.5 },
+        { id: 2, custoUnitario: 3 },
+      ]);
+      mockPrisma.orcamento.create.mockImplementation((args: any) =>
+        Promise.resolve(args.data),
+      );
+      // mocks do caminho atualizar
+      mockPrisma.orcamento.findUnique.mockResolvedValue({
+        id: 1,
+        status: 'RASCUNHO',
+      });
+      mockTx.orcamento.update.mockResolvedValue({});
+      mockTx.orcamentoObraFicha.upsert.mockResolvedValue({});
+      mockTx.orcamentoAtividade.deleteMany.mockResolvedValue({ count: 2 });
+      mockTx.orcamentoAtividade.create.mockResolvedValue({});
+      mockTx.orcamentoImagem.deleteMany.mockResolvedValue({ count: 0 });
+      mockTx.orcamentoImagem.create.mockResolvedValue({});
+      mockTx.orcamento.findUnique.mockResolvedValue({ id: 1 });
+    });
+
+    it('criar persiste sugestoesPagamento no create', async () => {
+      await service.criar({ ...dtoBase(), sugestoesPagamento: sugestoes }, 7);
+      expect(mockPrisma.orcamento.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sugestoesPagamento: sugestoes }),
+        }),
+      );
+    });
+
+    it('criar sem o campo grava Prisma.DbNull (limpa)', async () => {
+      await service.criar(dtoBase(), 7);
+      expect(mockPrisma.orcamento.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            sugestoesPagamento: Prisma.DbNull,
+          }),
+        }),
+      );
+    });
+
+    it('atualizar com o campo grava o array na transação', async () => {
+      await service.atualizar(1, { ...dtoBase(), sugestoesPagamento: sugestoes });
+      expect(mockTx.orcamento.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sugestoesPagamento: sugestoes }),
+        }),
+      );
+    });
+
+    it('atualizar sem o campo limpa com Prisma.DbNull', async () => {
+      await service.atualizar(1, dtoBase());
+      expect(mockTx.orcamento.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            sugestoesPagamento: Prisma.DbNull,
+          }),
+        }),
+      );
     });
   });
 });

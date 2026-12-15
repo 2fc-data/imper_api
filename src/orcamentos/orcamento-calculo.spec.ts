@@ -8,6 +8,7 @@ import {
   materiaisValor,
   moValorTotal,
   round2,
+  valorComDesconto,
   valorTotalOrcamento,
 } from './orcamento-calculo.js';
 
@@ -101,6 +102,101 @@ describe('linhaValorTotal', () => {
     const mo = { moPessoas: 1, moHoras: 1, moValorHora: 30 };
     expect(linhaValorTotal(mo, [{ quantidade: 2, custoUnitario: 5 }])).toBe(40);
     expect(linhaValorTotal(mo, [], [])).toBe(30);
+  });
+});
+
+// ---------- desconto % por bloco (Materiais / EPIs) ----------
+
+describe('valorComDesconto', () => {
+  it('pct 0 / null / undefined devolve o bruto', () => {
+    expect(valorComDesconto(100, 0)).toBe(100);
+    expect(valorComDesconto(100, null)).toBe(100);
+    expect(valorComDesconto(100, undefined)).toBe(100);
+    expect(valorComDesconto(0, 10)).toBe(0);
+  });
+
+  it('aplica o percentual com round2', () => {
+    expect(valorComDesconto(100, 10)).toBe(90);
+    expect(valorComDesconto(126, 10)).toBe(113.4);
+    expect(valorComDesconto(99.99, 10)).toBe(89.99);
+    expect(valorComDesconto(33.33, 33.33)).toBe(22.22);
+  });
+
+  it('pct 100 zera o valor', () => {
+    expect(valorComDesconto(100, 100)).toBe(0);
+    expect(valorComDesconto(126, 100)).toBe(0);
+  });
+
+  it('pct negativo é tratado como 0 (sem desconto)', () => {
+    expect(valorComDesconto(100, -5)).toBe(100);
+  });
+});
+
+describe('materiaisValor com desconto', () => {
+  const mats = [
+    { quantidade: 2, custoUnitario: 50 },
+    { quantidade: 1, custoUnitario: 26 },
+  ]; // bruto 126
+
+  it('sem pct mantém o valor cheio', () => {
+    expect(materiaisValor(mats)).toBe(126);
+    expect(materiaisValor(mats, null)).toBe(126);
+    expect(materiaisValor(mats, 0)).toBe(126);
+  });
+
+  it('com pct devolve o líquido arredondado', () => {
+    expect(materiaisValor(mats, 10)).toBe(113.4);
+    expect(materiaisValor(mats, 100)).toBe(0);
+  });
+
+  it('lista vazia devolve 0 mesmo com pct', () => {
+    expect(materiaisValor([], 10)).toBe(0);
+  });
+});
+
+describe('episValor com desconto', () => {
+  const epis = [{ quantidade: 1, custoUnitario: 25 }];
+
+  it('sem pct mantém o valor cheio', () => {
+    expect(episValor(epis)).toBe(25);
+    expect(episValor(epis, null)).toBe(25);
+  });
+
+  it('com pct devolve o líquido', () => {
+    expect(episValor(epis, 20)).toBe(20);
+  });
+});
+
+describe('linhaValorTotal com descontos por bloco', () => {
+  const mo = { moPessoas: 2, moHoras: 1, moValorHora: 10 }; // 20
+  const mats = [
+    { quantidade: 2, custoUnitario: 50 },
+    { quantidade: 1, custoUnitario: 26 },
+  ]; // 126
+  const epis = [{ quantidade: 1, custoUnitario: 25 }]; // 25
+
+  it('sem descontos mantém MO + materiais + EPIs (regressão)', () => {
+    expect(linhaValorTotal(mo, mats, epis)).toBe(20 + 126 + 25);
+    expect(linhaValorTotal(mo, mats, epis, {})).toBe(20 + 126 + 25);
+    expect(linhaValorTotal(mo, mats, epis, undefined)).toBe(20 + 126 + 25);
+  });
+
+  it('MO intacta; blocos descontados separadamente', () => {
+    expect(
+      linhaValorTotal(mo, mats, epis, { materiais: 10, epis: 20 }),
+    ).toBe(round2(20 + 113.4 + 20));
+  });
+
+  it('desconto só em materiais', () => {
+    expect(linhaValorTotal(mo, mats, epis, { materiais: 10 })).toBe(
+      round2(20 + 113.4 + 25),
+    );
+  });
+
+  it('pct 100 zera o bloco sem afetar a MO', () => {
+    expect(linhaValorTotal(mo, mats, epis, { materiais: 100 })).toBe(
+      round2(20 + 0 + 25),
+    );
   });
 });
 

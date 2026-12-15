@@ -241,3 +241,139 @@ describe('criarOrcamentoSchema — imagens', () => {
     ).toThrow();
   });
 });
+
+describe('criarOrcamentoSchema — sugestoesPagamento', () => {
+  const comSugestoes = (sugestoesPagamento: unknown) => ({
+    ...base,
+    sugestoesPagamento,
+  });
+
+  it('campo ausente fica undefined (servidor limpa com DbNull)', () => {
+    expect(criarOrcamentoSchema.parse(base).sugestoesPagamento).toBeUndefined();
+  });
+
+  it('aceita sugestões válidas preservando ordem', () => {
+    const parsed = criarOrcamentoSchema.parse(
+      comSugestoes([
+        { forma: 'PIX', parcelas: 1, observacao: '5% de desconto à vista' },
+        { forma: 'CARTAO_CREDITO', parcelas: 10, observacao: '' },
+      ]),
+    );
+    expect(parsed.sugestoesPagamento).toEqual([
+      { forma: 'PIX', parcelas: 1, observacao: '5% de desconto à vista' },
+      { forma: 'CARTAO_CREDITO', parcelas: 10, observacao: '' },
+    ]);
+  });
+
+  it('rejeita mais de 5 sugestões', () => {
+    const seis = Array.from({ length: 6 }, (_, i) => ({
+      forma: 'PIX',
+      parcelas: 1,
+      observacao: `s${i}`,
+    }));
+    expect(criarOrcamentoSchema.safeParse(comSugestoes(seis)).success).toBe(
+      false,
+    );
+  });
+
+  it('rejeita parcelas fora de 1..12 e valores não inteiros', () => {
+    for (const parcelas of [0, 13, 2.5]) {
+      expect(
+        criarOrcamentoSchema.safeParse(
+          comSugestoes([{ forma: 'PIX', parcelas, observacao: '' }]),
+        ).success,
+      ).toBe(false);
+    }
+  });
+
+  it('rejeita forma à vista com parcelas > 1', () => {
+    for (const forma of ['DINHEIRO', 'CARTAO_DEBITO', 'TRANSFERENCIA']) {
+      expect(
+        criarOrcamentoSchema.safeParse(
+          comSugestoes([{ forma, parcelas: 3, observacao: '' }]),
+        ).success,
+      ).toBe(false);
+    }
+  });
+
+  it('aceita forma à vista com 1 parcela', () => {
+    expect(
+      criarOrcamentoSchema.safeParse(
+        comSugestoes([{ forma: 'DINHEIRO', parcelas: 1, observacao: '' }]),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('rejeita forma inválida e observação > 200', () => {
+    expect(
+      criarOrcamentoSchema.safeParse(
+        comSugestoes([{ forma: 'BITCOIN', parcelas: 1, observacao: '' }]),
+      ).success,
+    ).toBe(false);
+    expect(
+      criarOrcamentoSchema.safeParse(
+        comSugestoes([
+          { forma: 'PIX', parcelas: 1, observacao: 'x'.repeat(201) },
+        ]),
+      ).success,
+    ).toBe(false);
+  });
+});
+
+describe('criarOrcamentoSchema — desconto % por bloco', () => {
+  const linhaComDesconto = {
+    ...base.atividades[0].linhas[0],
+    materiaisDescontoPct: 10,
+    episDescontoPct: 0,
+  };
+
+  it('aceita 0, 100 e null', () => {
+    const ok = criarOrcamentoSchema.safeParse({
+      ...base,
+      atividades: [
+        {
+          ...base.atividades[0],
+          linhas: [{ ...linhaComDesconto, materiaisDescontoPct: 0 }],
+        },
+      ],
+    });
+    expect(ok.success).toBe(true);
+    const ok2 = criarOrcamentoSchema.safeParse({
+      ...base,
+      atividades: [
+        {
+          ...base.atividades[0],
+          linhas: [
+            {
+              ...linhaComDesconto,
+              materiaisDescontoPct: 100,
+              episDescontoPct: null,
+            },
+          ],
+        },
+      ],
+    });
+    expect(ok2.success).toBe(true);
+  });
+
+  it('rejeita >100 e negativo', () => {
+    for (const pct of [101, -1]) {
+      const r = criarOrcamentoSchema.safeParse({
+        ...base,
+        atividades: [
+          {
+            ...base.atividades[0],
+            linhas: [{ ...linhaComDesconto, materiaisDescontoPct: pct }],
+          },
+        ],
+      });
+      expect(r.success).toBe(false);
+    }
+  });
+
+  it('campos ausentes são aceitos (opt-in)', () => {
+    expect(
+      criarOrcamentoSchema.safeParse(base).success,
+    ).toBe(true);
+  });
+});
