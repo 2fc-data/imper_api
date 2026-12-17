@@ -25,8 +25,8 @@ async function main() {
   await count('statusEquipamento', () => p.statusEquipamento.count());
   await count('tipoManutencao', () => p.tipoManutencao.count());
   await count('unidadeMedida', () => p.unidadeMedida.count());
-  await count('marca', () => p.marca.count());
-  await count('fornecedor', () => p.fornecedor.count());
+  await count('fabricante', () => p.fabricante.count());
+  await count('revendedor', () => p.revendedor.count());
 
   console.log('--- Dados operacionais ---');
   await count('etapa', () => p.etapa.count());

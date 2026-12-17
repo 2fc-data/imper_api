@@ -11,7 +11,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 type VeiculoLookupsInput = {
   tipoId?: number;
   statusId?: number;
-  marcaId?: number;
   corId?: number;
   fabricanteId?: number;
   responsavelId?: number;
@@ -54,7 +53,7 @@ export type AbastecimentoCriarInput = {
   data?: string | number;
   motoristaId?: number | string;
   odometro?: number | string;
-  fornecedorId?: number | null;
+  revendedorId?: number | null;
   numeroCupon?: string | null;
   numeroSerie?: string | null;
 };
@@ -65,7 +64,7 @@ export type AbastecimentoAtualizarInput = {
   data?: string | number;
   motoristaId?: number | string | null;
   odometro?: number | string;
-  fornecedorId?: number | null;
+  revendedorId?: number | null;
   numeroCupon?: string | null;
   numeroSerie?: string | null;
 };
@@ -85,7 +84,7 @@ type VeiculoSemKm = VeiculoBasico & {
 
 const ABASTECIMENTO_INCLUDE = {
   veiculo: { select: { id: true, codigo: true, nome: true, placa: true } },
-  fornecedor: true,
+  revendedor: true,
   registradoPor: { select: { id: true, nome: true } },
   motorista: { select: { id: true, nome: true } },
 };
@@ -109,7 +108,6 @@ export class VeiculosService {
     return this.prisma.veiculo.findMany({
       where,
       include: {
-        marca: true,
         cor: true,
         tipo: true,
         status: true,
@@ -124,7 +122,7 @@ export class VeiculosService {
     const [
       tiposVeiculo,
       statusVeiculos,
-      marcas,
+      fabricantes,
       cores,
       tiposManutencao,
       responsaveis,
@@ -138,7 +136,7 @@ export class VeiculosService {
         where: { ativo: true },
         orderBy: { nome: 'asc' },
       }),
-      this.prisma.marca.findMany({
+      this.prisma.fabricante.findMany({
         where: { ativo: true, tipoInsumo: 'VEICULO' },
         orderBy: { nome: 'asc' },
       }),
@@ -170,7 +168,7 @@ export class VeiculosService {
     return {
       tiposVeiculo,
       statusVeiculos,
-      marcas,
+      fabricantes,
       cores,
       tiposManutencao,
       responsaveis,
@@ -182,7 +180,6 @@ export class VeiculosService {
     const veiculo = await this.prisma.veiculo.findUnique({
       where: { id },
       include: {
-        marca: true,
         cor: true,
         tipo: true,
         status: true,
@@ -237,14 +234,13 @@ export class VeiculosService {
             combustivel: payload.combustivel || 'GASOLINA',
             odometroAtual: payload.odometroAtual || 0,
             observacoes: payload.observacoes || null,
-            marcaId: payload.marcaId || null,
             corId: payload.corId || null,
             tipoId: payload.tipoId,
             statusId: payload.statusId,
             responsavelId: payload.responsavelId || null,
           },
           include: {
-            marca: true,
+            fabricante: true,
             cor: true,
             tipo: true,
             status: true,
@@ -299,7 +295,6 @@ export class VeiculosService {
         ...(payload.observacoes !== undefined && {
           observacoes: payload.observacoes,
         }),
-        ...(payload.marcaId !== undefined && { marcaId: payload.marcaId }),
         ...(payload.corId !== undefined && { corId: payload.corId }),
         ...(payload.tipoId !== undefined && { tipoId: payload.tipoId }),
         ...(payload.statusId !== undefined && { statusId: payload.statusId }),
@@ -308,7 +303,7 @@ export class VeiculosService {
         }),
       },
       include: {
-        marca: true,
+        fabricante: true,
         cor: true,
         tipo: true,
         status: true,
@@ -636,7 +631,7 @@ export class VeiculosService {
           kmPorLitro,
           numeroCupon: data.numeroCupon || null,
           numeroSerie: data.numeroSerie || null,
-          fornecedorId: data.fornecedorId || null,
+          revendedorId: data.revendedorId || null,
           registradoPorId: registradoPorId || null,
           motoristaId,
         },
@@ -721,8 +716,8 @@ export class VeiculosService {
           ...(data.data !== undefined && { data: new Date(data.data) }),
           ...(data.litros !== undefined && { litros }),
           ...(data.valorTotal !== undefined && { valorTotal }),
-          ...(data.fornecedorId !== undefined && {
-            fornecedorId: data.fornecedorId,
+          ...(data.revendedorId !== undefined && {
+            revendedorId: data.revendedorId,
           }),
           ...(data.motoristaId !== undefined && { motoristaId }),
           ...(data.numeroCupon !== undefined && {
@@ -858,12 +853,6 @@ export class VeiculosService {
       });
       if (!status) throw new AppError(422, 'Status de veículo inválido');
     }
-    if (data.marcaId !== undefined) {
-      const marca = await this.prisma.marca.findFirst({
-        where: { id: data.marcaId, ativo: true, tipoInsumo: 'VEICULO' },
-      });
-      if (!marca) throw new AppError(422, 'Marca inválida');
-    }
     if (data.corId !== undefined) {
       const cor = await this.prisma.cor.findFirst({
         where: {
@@ -875,10 +864,10 @@ export class VeiculosService {
       if (!cor) throw new AppError(422, 'Cor inválida');
     }
     if (data.fabricanteId !== undefined) {
-      const marca = await this.prisma.marca.findFirst({
+      const fabricante = await this.prisma.fabricante.findFirst({
         where: { id: data.fabricanteId, ativo: true, tipoInsumo: 'VEICULO' },
       });
-      if (!marca) throw new AppError(422, 'Fabricante inválido');
+      if (!fabricante) throw new AppError(422, 'Fabricante inválido');
     }
     if (data.responsavelId !== undefined) {
       const user = await this.prisma.user.findFirst({

@@ -25,8 +25,8 @@ export type EpiAtualizarInput = Partial<
 export class EpisService {
   private readonly categorias: LookupCrud;
   private readonly subcategorias: LookupCrud;
-  private readonly marcas: LookupCrud;
-  private readonly fornecedores: LookupCrud;
+  private readonly fabricantes: LookupCrud;
+  private readonly revendedores: LookupCrud;
   private readonly cores: LookupCrud;
   private readonly tamanhos: LookupCrud;
 
@@ -44,14 +44,14 @@ export class EpisService {
       duplicateMessage: () => 'Subcategoria já cadastrada',
       tipoInsumo: 'EPI',
     });
-    this.marcas = this.lookup.criarCrud(this.prisma.marca, {
-      labelSingular: 'Marca',
-      duplicateMessage: () => 'Marca já cadastrada',
+    this.fabricantes = this.lookup.criarCrud(this.prisma.fabricante, {
+      labelSingular: 'Fabricante',
+      duplicateMessage: () => 'Fabricante já cadastrado',
       tipoInsumo: 'EPI',
     });
-    this.fornecedores = this.lookup.criarCrud(this.prisma.fornecedor, {
-      labelSingular: 'Fornecedor',
-      duplicateMessage: () => 'Fornecedor já cadastrado',
+    this.revendedores = this.lookup.criarCrud(this.prisma.revendedor, {
+      labelSingular: 'Revendedor',
+      duplicateMessage: () => 'Revendedor já cadastrado',
       tipoInsumo: 'EPI',
     });
     this.cores = this.lookup.criarCrud(this.prisma.cor, {
@@ -80,12 +80,13 @@ export class EpisService {
     const itens = await this.prisma.epi.findMany({
       where,
       include: {
-        marca: true,
+        fabricante: true,
         categoria: true,
         subcategoria: true,
         cor: true,
         tamanho: true,
-        fornecedor: true,
+        revendedor: true,
+        unidadeMedida: true,
         itensListaCompra: {
           where: { status: 'CONFERIDO' },
           select: { quantidade: true },
@@ -111,16 +112,16 @@ export class EpisService {
 
   async lookups() {
     const [
-      marcasRaw,
+      fabricantesRaw,
       categorias,
       subcategorias,
       cores,
       tamanhos,
-      fornecedores,
+      revendedores,
       colaboradores,
       unidadesMedida,
     ] = await Promise.all([
-      this.prisma.marca.findMany({
+      this.prisma.fabricante.findMany({
         where: {
           ativo: true,
           tipoInsumo: { in: ['EPI', 'EQUIPAMENTO', 'MATERIAL'] },
@@ -143,7 +144,7 @@ export class EpisService {
         where: { ativo: true, tipoInsumo: 'EPI' },
         orderBy: { nome: 'asc' },
       }),
-      this.prisma.fornecedor.findMany({
+      this.prisma.revendedor.findMany({
         where: { ativo: true },
         distinct: ['nome'],
         orderBy: { nome: 'asc' },
@@ -160,24 +161,24 @@ export class EpisService {
       }),
     ]);
 
-    const marcasMap = new Map<string, (typeof marcasRaw)[0]>();
-    for (const m of marcasRaw) {
+    const fabricantesMap = new Map<string, (typeof fabricantesRaw)[0]>();
+    for (const m of fabricantesRaw) {
       const key = m.nome.trim().toUpperCase();
-      if (!marcasMap.has(key) || m.tipoInsumo === 'EPI') {
-        marcasMap.set(key, m);
+      if (!fabricantesMap.has(key) || m.tipoInsumo === 'EPI') {
+        fabricantesMap.set(key, m);
       }
     }
-    const marcas = Array.from(marcasMap.values()).sort((a, b) =>
+    const fabricantes = Array.from(fabricantesMap.values()).sort((a, b) =>
       a.nome.localeCompare(b.nome),
     );
 
     return {
-      marcas,
+      fabricantes,
       categorias,
       subcategorias,
       cores,
       tamanhos,
-      fornecedores,
+      revendedores,
       colaboradores,
       unidadesMedida,
     };
@@ -195,8 +196,8 @@ export class EpisService {
     });
   }
 
-  async listarMarcas() {
-    const raw = await this.prisma.marca.findMany({
+  async listarFabricante() {
+    const raw = await this.prisma.fabricante.findMany({
       where: {
         ativo: true,
         tipoInsumo: { in: ['EPI', 'EQUIPAMENTO', 'MATERIAL'] },
@@ -215,8 +216,8 @@ export class EpisService {
     );
   }
 
-  async listarFornecedores() {
-    return this.prisma.fornecedor.findMany({
+  async listarRevendedores() {
+    return this.prisma.revendedor.findMany({
       where: { ativo: true },
       distinct: ['nome'],
       orderBy: { nome: 'asc' },
@@ -267,12 +268,13 @@ export class EpisService {
     const epi = await this.prisma.epi.findUnique({
       where: { id },
       include: {
-        marca: true,
+        fabricante: true,
         categoria: true,
         subcategoria: true,
         cor: true,
         tamanho: true,
-        fornecedor: true,
+        revendedor: true,
+        unidadeMedida: true,
         entregas: {
           take: 10,
           orderBy: { data: 'desc' },
@@ -408,13 +410,13 @@ export class EpisService {
   }
 
   async criarMarca(data: { nome: string }) {
-    return this.marcas.criar(data);
+    return this.fabricantes.criar(data);
   }
   async atualizarMarca(id: number, data: { nome?: string; ativo?: boolean }) {
-    return this.marcas.atualizar(id, data);
+    return this.fabricantes.atualizar(id, data);
   }
   async desativarMarca(id: number) {
-    return this.marcas.desativar(id);
+    return this.fabricantes.desativar(id);
   }
 
   async criarCor(data: { nome: string }) {
@@ -437,16 +439,16 @@ export class EpisService {
     return this.tamanhos.desativar(id);
   }
 
-  async criarFornecedor(data: { nome: string; cnpj?: string }) {
-    return this.fornecedores.criar(data);
+  async criarRevendedor(data: { nome: string; cnpj?: string }) {
+    return this.revendedores.criar(data);
   }
-  async atualizarFornecedor(
+  async atualizarRevendedor(
     id: number,
     data: { nome?: string; ativo?: boolean },
   ) {
-    return this.fornecedores.atualizar(id, data);
+    return this.revendedores.atualizar(id, data);
   }
-  async desativarFornecedor(id: number) {
-    return this.fornecedores.desativar(id);
+  async desativarRevendedor(id: number) {
+    return this.revendedores.desativar(id);
   }
 }

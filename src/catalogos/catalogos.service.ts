@@ -20,8 +20,8 @@ export const TIPOS_INSUMO = [
 export type RecursoCatalogos =
   | 'categorias'
   | 'subcategorias'
-  | 'marcas'
-  | 'fornecedores'
+  | 'fabricantes'
+  | 'revendedores'
   | 'unidades-medida'
   | 'cores'
   | 'tamanhos'
@@ -57,20 +57,20 @@ const DEFS: Record<RecursoCatalogos, DefinicaoRecurso> = {
     duplicateMessage: 'Subcategoria já cadastrada',
     campos: ['categoriaId', 'nome', 'descricao', 'ordem'],
   },
-  marcas: {
-    label: 'Marca',
-    duplicateMessage: 'Marca já cadastrada',
+  fabricantes: {
+    label: 'Fabricante',
+    duplicateMessage: 'Fabricante já cadastrado',
     campos: ['nome', 'ordem'],
   },
-  fornecedores: {
-    label: 'Fornecedor',
-    duplicateMessage: 'Fornecedor já cadastrado',
+  revendedores: {
+    label: 'Revendedor',
+    duplicateMessage: 'Revendedor já cadastrado',
     campos: ['nome', 'cnpj', 'telefone', 'email'],
   },
   'unidades-medida': {
     label: 'Unidade de medida',
     duplicateMessage: 'Unidade de medida já cadastrada',
-    campos: ['nome', 'ordem'],
+    campos: ['nome', 'descricao', 'ordem'],
   },
   cores: {
     label: 'Cor',
@@ -141,8 +141,8 @@ export class CatalogosService {
     const [
       categorias,
       subcategorias,
-      marcas,
-      fornecedores,
+      fabricantes,
+      revendedores,
       unidadesMedida,
       cores,
       tamanhos,
@@ -160,11 +160,11 @@ export class CatalogosService {
         include: { categoria: true },
         orderBy: { nome: 'asc' },
       }),
-      this.prisma.marca.findMany({
+      this.prisma.fabricante.findMany({
         where: { ativo: true, ...dinamico },
         orderBy: { nome: 'asc' },
       }),
-      this.prisma.fornecedor.findMany({
+      this.prisma.revendedor.findMany({
         where: { ativo: true, ...dinamico },
         orderBy: { nome: 'asc' },
       }),
@@ -215,8 +215,8 @@ export class CatalogosService {
     return {
       categorias,
       subcategorias,
-      marcas,
-      fornecedores,
+      fabricantes,
+      revendedores,
       unidadesMedida,
       cores: cores.map((cor) => this.paraRespostaCor(cor)),
       tamanhos,
@@ -313,16 +313,16 @@ export class CatalogosService {
 
     let tipoEfetivo = def.fixo ?? tipoNovo;
 
-    if (recurso === 'fornecedores') {
-      const atual = await this.prisma.fornecedor.findUnique({
+    if (recurso === 'revendedores') {
+      const atual = await this.prisma.revendedor.findUnique({
         where: { id },
         select: { tipoInsumo: true, cnpj: true },
       });
-      if (!atual) throw new AppError(404, 'Fornecedor não encontrado');
+      if (!atual) throw new AppError(404, 'Revendedor não encontrado');
       tipoEfetivo = tipoEfetivo ?? atual.tipoInsumo;
       const cnpj = 'cnpj' in dados ? dados.cnpj : atual.cnpj;
       if (cnpj) {
-        const conflito = await this.prisma.fornecedor.findFirst({
+        const conflito = await this.prisma.revendedor.findFirst({
           where: {
             cnpj: String(cnpj),
             tipoInsumo: tipoEfetivo,
@@ -333,7 +333,7 @@ export class CatalogosService {
         if (conflito) {
           throw new AppError(
             409,
-            `Já existe fornecedor com este CNPJ para ${tipoEfetivo}`,
+            `Já existe revendedor com este CNPJ para ${tipoEfetivo}`,
           );
         }
       }
@@ -674,10 +674,10 @@ export class CatalogosService {
     switch (recurso) {
       case 'categorias':
         return this.prisma.categoria;
-      case 'marcas':
-        return this.prisma.marca;
-      case 'fornecedores':
-        return this.prisma.fornecedor;
+      case 'fabricantes':
+        return this.prisma.fabricante;
+      case 'revendedores':
+        return this.prisma.revendedor;
       case 'unidades-medida':
         return this.prisma.unidadeMedida;
       case 'cores':

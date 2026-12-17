@@ -20,7 +20,8 @@ export interface MaterialInputDto {
   tipo: TipoMaterial;
   categoriaId?: number | null;
   unidadeId: number;
-  fornecedorId?: number | null;
+  revendedorId?: number | null;
+  fabricanteId?: number | null;
   obraId?: number | null;
   quantidadeMinima?: number | null;
   custoUnitario?: number | null;
@@ -31,7 +32,8 @@ export interface MaterialUpdateDto {
   tipo?: TipoMaterial;
   categoriaId?: number | null;
   unidadeId?: number;
-  fornecedorId?: number | null;
+  revendedorId?: number | null;
+  fabricanteId?: number | null;
   obraId?: number | null;
   quantidadeMinima?: number | null;
   custoUnitario?: number | null;
@@ -48,7 +50,7 @@ export class MateriaisService {
   private readonly logger = new Logger(MateriaisService.name);
   private readonly categorias: LookupCrud;
   private readonly subcategorias: LookupCrud;
-  private readonly marcas: LookupCrud;
+  private readonly fabricantes: LookupCrud;
   private readonly cores: LookupCrud;
   private readonly unidadesMedida: LookupCrud;
 
@@ -67,9 +69,9 @@ export class MateriaisService {
       duplicateMessage: () => 'Subcategoria já cadastrada',
       tipoInsumo: 'MATERIAL',
     });
-    this.marcas = this.lookup.criarCrud(this.prisma.marca, {
-      labelSingular: 'Marca',
-      duplicateMessage: () => 'Marca já cadastrada',
+    this.fabricantes = this.lookup.criarCrud(this.prisma.fabricante, {
+      labelSingular: 'Fabricante',
+      duplicateMessage: () => 'Fabricante já cadastrado',
       tipoInsumo: 'MATERIAL',
     });
     this.cores = this.lookup.criarCrud(this.prisma.cor, {
@@ -199,7 +201,8 @@ export class MateriaisService {
         saldo: true,
         categoria: true,
         unidade: true,
-        fornecedor: true,
+        revendedor: true,
+        fabricante: true,
         obra: {
           select: {
             id: true,
@@ -250,10 +253,10 @@ export class MateriaisService {
     const [
       categorias,
       subcategorias,
-      marcas,
+      fabricantes,
       cores,
       unidadesMedida,
-      fornecedores,
+      revendedores,
       tiposDespesas,
       obras,
     ] = await Promise.all([
@@ -266,7 +269,7 @@ export class MateriaisService {
         include: { categoria: true },
         orderBy: { nome: 'asc' },
       }),
-      this.prisma.marca.findMany({
+      this.prisma.fabricante.findMany({
         where: { ativo: true, tipoInsumo: 'MATERIAL' },
         orderBy: { nome: 'asc' },
       }),
@@ -279,7 +282,7 @@ export class MateriaisService {
         distinct: ['nome'],
         orderBy: [{ ordem: 'asc' }, { nome: 'asc' }],
       }),
-      this.prisma.fornecedor.findMany({
+      this.prisma.revendedor.findMany({
         where: { ativo: true },
         distinct: ['nome'],
         orderBy: { nome: 'asc' },
@@ -306,10 +309,10 @@ export class MateriaisService {
     return {
       categorias,
       subcategorias,
-      marcas,
+      fabricantes,
       cores,
       unidadesMedida,
-      fornecedores,
+      revendedores,
       tiposDespesas,
       obras,
     };
@@ -322,7 +325,8 @@ export class MateriaisService {
         saldo: true,
         categoria: true,
         unidade: true,
-        fornecedor: true,
+        revendedor: true,
+        fabricante: true,
         obra: {
           select: {
             id: true,
@@ -384,7 +388,8 @@ export class MateriaisService {
         tipo: dto.tipo,
         categoriaId: dto.categoriaId ?? null,
         unidadeId: dto.unidadeId,
-        fornecedorId: dto.fornecedorId !== undefined ? dto.fornecedorId : null,
+        revendedorId: dto.revendedorId !== undefined ? dto.revendedorId : null,
+        fabricanteId: dto.fabricanteId ?? null,
         obraId: dto.obraId ?? null,
         quantidadeMinima:
           dto.quantidadeMinima !== undefined ? dto.quantidadeMinima : null,
@@ -400,7 +405,8 @@ export class MateriaisService {
         saldo: true,
         categoria: true,
         unidade: true,
-        fornecedor: true,
+        revendedor: true,
+        fabricante: true,
         obra: {
           select: {
             id: true,
@@ -447,8 +453,11 @@ export class MateriaisService {
           categoriaId: dto.categoriaId ?? null,
         }),
         ...(dto.unidadeId !== undefined && { unidadeId: dto.unidadeId }),
-        ...(dto.fornecedorId !== undefined && {
-          fornecedorId: dto.fornecedorId,
+        ...(dto.revendedorId !== undefined && {
+          revendedorId: dto.revendedorId,
+        }),
+        ...(dto.fabricanteId !== undefined && {
+          fabricanteId: dto.fabricanteId ?? null,
         }),
         ...(dto.obraId !== undefined && {
           obraId: dto.obraId ?? null,
@@ -465,7 +474,8 @@ export class MateriaisService {
         saldo: true,
         categoria: true,
         unidade: true,
-        fornecedor: true,
+        revendedor: true,
+        fabricante: true,
         obra: {
           select: {
             id: true,
@@ -582,17 +592,17 @@ export class MateriaisService {
     return this.subcategorias.desativar(id);
   }
 
-  async listarMarcas() {
-    return this.marcas.listar();
+  async listarFabricante() {
+    return this.fabricantes.listar();
   }
   async criarMarca(data: { nome: string }) {
-    return this.marcas.criar(data);
+    return this.fabricantes.criar(data);
   }
   async atualizarMarca(id: number, data: { nome?: string; ativo?: boolean }) {
-    return this.marcas.atualizar(id, data);
+    return this.fabricantes.atualizar(id, data);
   }
   async desativarMarca(id: number) {
-    return this.marcas.desativar(id);
+    return this.fabricantes.desativar(id);
   }
 
   async listarCores() {
@@ -675,7 +685,7 @@ export class MateriaisService {
           quantidadeMinima: Number(material.quantidadeMinima ?? 0),
           saldoAtual: novoSaldo,
           usuarioId: userId,
-          fornecedorId: material.fornecedorId ?? null,
+          revendedorId: material.revendedorId ?? null,
           valorUnitario:
             material.custoUnitario != null
               ? Number(material.custoUnitario)

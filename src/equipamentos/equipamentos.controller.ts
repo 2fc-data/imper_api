@@ -107,16 +107,16 @@ export class EquipamentosController {
     return this.equipamentosService.desativarSubcategoria(Number(id));
   }
 
-  @Get('lookups/marcas')
-  async listarMarcas() {
-    return this.equipamentosService.listarMarcas();
+  @Get('lookups/fabricantes')
+  async listarFabricante() {
+    return this.equipamentosService.listarFabricante();
   }
-  @Post('lookups/marcas')
+  @Post('lookups/fabricantes')
   @Permissions('gerenciar_catalogo')
   async criarMarca(@Body() dto: { nome: string; ordem?: number }) {
     return this.equipamentosService.criarMarca(dto);
   }
-  @Put('lookups/marcas/:id')
+  @Put('lookups/fabricantes/:id')
   @Permissions('gerenciar_catalogo')
   async atualizarMarca(
     @Param('id') id: string,
@@ -124,19 +124,19 @@ export class EquipamentosController {
   ) {
     return this.equipamentosService.atualizarMarca(Number(id), dto);
   }
-  @Delete('lookups/marcas/:id')
+  @Delete('lookups/fabricantes/:id')
   @Permissions('gerenciar_catalogo')
   async desativarMarca(@Param('id') id: string) {
     return this.equipamentosService.desativarMarca(Number(id));
   }
 
-  @Get('lookups/fornecedores')
-  async listarFornecedores() {
-    return this.equipamentosService.listarFornecedores();
+  @Get('lookups/revendedores')
+  async listarRevendedores() {
+    return this.equipamentosService.listarRevendedores();
   }
-  @Post('lookups/fornecedores')
+  @Post('lookups/revendedores')
   @Permissions('gerenciar_catalogo')
-  async criarFornecedor(
+  async criarRevendedor(
     @Body() dto: {
       nome: string;
       cnpj?: string;
@@ -144,11 +144,11 @@ export class EquipamentosController {
       email?: string;
     },
   ) {
-    return this.equipamentosService.criarFornecedor(dto);
+    return this.equipamentosService.criarRevendedor(dto);
   }
-  @Put('lookups/fornecedores/:id')
+  @Put('lookups/revendedores/:id')
   @Permissions('gerenciar_catalogo')
-  async atualizarFornecedor(
+  async atualizarRevendedor(
     @Param('id') id: string,
     @Body() dto: {
       nome?: string;
@@ -158,12 +158,12 @@ export class EquipamentosController {
       ativo?: boolean;
     },
   ) {
-    return this.equipamentosService.atualizarFornecedor(Number(id), dto);
+    return this.equipamentosService.atualizarRevendedor(Number(id), dto);
   }
-  @Delete('lookups/fornecedores/:id')
+  @Delete('lookups/revendedores/:id')
   @Permissions('gerenciar_catalogo')
-  async desativarFornecedor(@Param('id') id: string) {
-    return this.equipamentosService.desativarFornecedor(Number(id));
+  async desativarRevendedor(@Param('id') id: string) {
+    return this.equipamentosService.desativarRevendedor(Number(id));
   }
 
   @Get('lookups/status')

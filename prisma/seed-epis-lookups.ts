@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 
 const p = new PrismaClient();
 
-const MARCAS_EPI = [
+const FABRICANTES_EPI = [
   '3M',
   'Danny',
   'Delta Plus',
@@ -18,7 +18,7 @@ const MARCAS_EPI = [
   'Feruni',
 ];
 
-  console.log('\n✅ Marcas sincronizadas com sucesso!');
+  console.log('\n✅ Fabricante sincronizadas com sucesso!');
 }
 
 main()

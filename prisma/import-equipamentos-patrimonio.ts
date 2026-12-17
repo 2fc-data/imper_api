@@ -569,8 +569,8 @@ async function main() {
   const status = await p.statusEquipamento.findFirst({ where: { nome: 'DISPONÍVEL' } });
   if (!status) throw new Error('Status DISPONÍVEL não encontrado');
   const um = await p.unidadeMedida.upsert({
-    where: { nome: 'UNIDADE' },
-    create: { nome: 'UNIDADE' },
+    where: { nome_tipoInsumo: { nome: 'UN', tipoInsumo: 'EQUIPAMENTO' } },
+    create: { nome: 'UN', tipoInsumo: 'EQUIPAMENTO' },
     update: {},
   });
 

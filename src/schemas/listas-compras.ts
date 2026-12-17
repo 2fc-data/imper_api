@@ -10,7 +10,7 @@ const dataCompraSchema = z
 const itemCompraSchema = z.object({
   itemId: z.number().int().positive(),
   quantidade: z.number().positive(),
-  fornecedorId: z.number().int().positive().nullable().optional(),
+  revendedorId: z.number().int().positive().nullable().optional(),
   valorUnitario: z.number().nonnegative().nullable().optional(),
   dataCompra: dataCompraSchema,
 });
@@ -45,7 +45,7 @@ export type RecusarListaInput = z.infer<typeof recusarListaSchema>;
 
 export const comprarItemSchema = z.object({
   custoReal: z.number().positive().optional(),
-  fornecedorId: z.number().int().positive().nullable().optional(),
+  revendedorId: z.number().int().positive().nullable().optional(),
   valorUnitario: z.number().nonnegative().nullable().optional(),
   dataCompra: dataCompraSchema,
   formaPagamento: z

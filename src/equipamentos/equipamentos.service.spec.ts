@@ -97,6 +97,38 @@ describe('EquipamentosService', () => {
     });
   });
 
+  describe('listar', () => {
+    it('calcula estoqueAtual a partir da qtde. mínima + itens CONFERIDOS', async () => {
+      mockPrisma.equipamento.findMany.mockResolvedValue([
+        {
+          id: 1,
+          descricao: 'BETONEIRA',
+          quantidadeMinima: '5.000',
+          itensListaCompra: [{ quantidade: '2.000' }, { quantidade: '1.500' }],
+        },
+        {
+          id: 2,
+          descricao: 'ANDAIME',
+          quantidadeMinima: null,
+          itensListaCompra: [],
+        },
+      ]);
+
+      const res = await servico().listar();
+
+      expect(res[0].totalConferido).toBe(3.5);
+      expect(res[0].estoqueAtual).toBe(8.5);
+      expect(res[1].totalConferido).toBe(0);
+      expect(res[1].estoqueAtual).toBe(0);
+
+      const include = mockPrisma.equipamento.findMany.mock.calls[0][0].include;
+      expect(include.itensListaCompra).toEqual({
+        where: { status: 'CONFERIDO' },
+        select: { quantidade: true },
+      });
+    });
+  });
+
   describe('criar', () => {
     it('gera o código e ignora o código enviado pelo cliente', async () => {
       mockPrisma.equipamento.findFirst.mockResolvedValue(null);

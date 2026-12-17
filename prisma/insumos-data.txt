@@ -1,0 +1,190 @@
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Denver	Asfalto	Impermanta Glass 3mm	M²	41,21
+Denver	Asfalto	Impermanta Alumínio 3mm	M²	69,60
+Denver	Asfalto	Impermanta Alumínio 4mm	M²	00,00
+Denver	Asfalto	Impermanta 3 mm PP	M²	64,50
+Denver	Asfalto	Impermanta 4 mm PP	M²	76,32
+Denver	Asfalto	Impermanta Cor Cinza 3 mm	M²	84,04
+Denver	Asfalto	Denvermanta Anti Raiz 4 mm	M²	75,99
+Denver	Asfalto	Denvermanta Primer Acqua 3,6 L	Gl	76,92
+Denver	Asfalto	Denvermanta Primer Acqua 18 L	Bd	292,40
+Denver	Asfalto	Denvermanta Primer Acqua  200 L	Tb	1.596,23
+Denver	Asfalto	Denver Imper Black 0,900 Ml	Litro	61,60
+Denver	Asfalto	Denver Imper Black 3,6 Lts	Gl	182,00
+Denver	Asfalto	Denver Imper Black 18 Lts	Lt	597,40
+Denver	Asfalto	Denver Imper Black 200 Lts	Tb	4.636,38
+Denver	Asfalto	Denver Pren SBS 18 Lts	Lt	684,00
+Denver	Asfalto	Denver Primer MAX 18L	LTA	740,00
+Denver	Asfalto	Denver Pren PU	Conjunto	904,02
+Denver	Asfalto	Denver Laje Preto 3,6 Kg	Galão	84,00
+Denver	Asfalto	Denver Laje Preto 18 Kg	Balde	436,00
+Denver	Asfalto	Denver Poliasfalto 25K	Saco	451,00
+Denver	Asfalto	Denver Poliasfalto  5K	Saco	134,00
+Denver	Asfalto	Inpervia Poliasfalto 20K	Saco	279,00
+Denver	Asfalto	Hidroasfalto 20 Kg	Balde	227,32
+Denver	Asfalto	Denver Emulsão	Barrica	355,89
+Denver	Asfalto	Denver Frio Asfalto	Balde	347,00
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Denver	Proteção	Denver Cril Parede 3,6 Kg	Gl	147,00
+Denver	Proteção	Denver Cril Parede 18 Kg	Lt	486,00
+Denver	Proteção	Denver Cril Parede 200 Kg	Tb	3.951,50
+Denver	Proteção	Dryko Fachada  18 kg	Bd	366,12
+Denver	Proteção	Denver Sol Top 18 Kg (reflect)	Bd	1.157,58
+Denver	Proteção	Denver Manta Liquida 4 Kg Branco Cinza	Gl	172,64
+Denver	Proteção	Vedalage Plus 4k branca	Gl	119,89
+Denver	Proteção	Vedalage manta liquida 12kg 	BD	379,33
+Denver	Proteção	Denver Manta Liq CRIL SUPER 12 Kg Cinza	Bd	385,90
+Denver	Proteção	Denver Manta Alson CRIL 12k	BD	355,10
+Denver	Proteção	Vedalage Plus 12k branca	Bd	406,00
+Denver	Proteção	Denver Anti mofo 12k	BD	233,20
+Denver	Proteção	Denver anti mofo 4k	GL	87,86
+Denver	Proteção	Denver Hidrorrepelente 3,6 Lts	Gl	107,59
+Denver	Proteção	Denver Hidrorrepelente 18 Lts	Lt	512,81
+Denver	Proteção	Denver Niz SB 3,6 Lts	GL	154,36
+Denver	Proteção	Denver Niz SF 3,6 Lts	GL	186,30
+Denver	Proteção	Denver Niz SB	Lt	1.226,00
+Denver	Proteção	Denver Niz SF 	Lt	1.077,90
+Denver	Proteção	Denver Repele 3,6 Lts  	GL	130,56
+Denver	Proteção	Denver Repele 18 Lts (TIJOLINHO)	BD	576,00
+Denver	Proteção	Denver Niz Anti Pichação 	GL	414,32
+Denver	Proteção	Denver Hard Flúor	BD	397,35
+Denver	Proteção	Denver Tinta Epoxi 3 kg	BD	420,51
+Denver	Proteção	Denver Coat PU BRANCO	CJ 	514,99
+Denver	Proteção	Denver Niz Acqua 3,6 lts	Gl	106,46
+Denver	Proteção	Denver Niz Acqua 18 lts	BD	573,55
+Denver	Proteção	Denver Tinta Aluminio	GL	254,17
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Denver	Concreto	Viaplus 7000	Cx	182,87
+Denver	Concreto	Denver Tec elastic	Cx	326,50
+Denver	Concreto	Denverblitz	BD	427,00
+Denver	Concreto	Denver tec elastic hp	CX	368,20
+Denver	Concreto	Pó 2    15 kg	CX	256,23
+Denver	Concreto	Pó 2    4 Kg	CX	81,51
+Denver	Concreto	Denverblitz	Bd	394,00
+Denver	Concreto	MC Xypex patch' N Plug	SC	263,65
+Denver	Concreto	Denver ecoflex	gl	144,83
+Denver	Concreto	Denver ecoflex	bd	662,62
+Denver	Concreto	Denver Reparo	Bd	000,00
+Denver	Concreto	Denver Reparo	GL	137,00
+Denver	Concreto	Denvertec 100	Cx	75,00
+Denver	Concreto	Denvertec 100 22kg	SC	79,83
+Denver	Concreto	Viaplus 1000	Cx	67,47
+Denver	Concreto	Hydro 100	Saco	61,47
+Denver	Concreto	Denver Tec 540	Cx	306,00
+Denver	Concreto	Denver Tec HP Piscina	CX	442,90
+Denver	Concreto	Viaplus 5000	Cx	220,49
+Denver	Concreto	Hydro 500	Cx	295,00
+Denver	Concreto	Denvertec 700 18Kg	Cx	117,65
+Denver	Concreto	Denvertec 600 18Kg	Cx	79,02
+Denver	Concreto	Denvercret Rápido 25Kg	Saco	137,70
+Denver	Concreto	Denverfix Acrilico 18L	Bd	589,40
+Denver	Concreto	Denverfix Acrilico 3,6	GL	165,00
+Denver	Concreto	Denverpoxi	Conjunto	93,63
+Denver	Concreto	Denverpoxi Max	Conjunto	93,63
+Denver	Concreto	MC-Dur1300 1Kg	Conjunto	30,58
+Denver	Concreto	MC-Dur 		TX 1300 1Kg	Conjunto	30,58
+Denver	Concreto	Denvergrout	Saco	49,00
+Denver	Concreto	Denvergrout Epoxi 15Kg	Conjunto	326,98
+Denver	Concreto	MC Encekrete 25KG	Saco	55,00
+Denver	Concreto	Denverjunta PU TX - 3Kg	Conjunto	00,00
+Denver	Concreto	Denverflex Trinca	Un 	21,63
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Denver	Aditivos	Denverimper 1 HIDRO FUGANTE	Bd	130,60
+Denver	Aditivos	Denverimper 1	TB	1.017,00
+Denver	Aditivos	Denverimper 1	Gl	37,00
+Denver	Aditivos	Denverimper 1 Pt 1 	lt	17,61
+Denver	Aditivos	Hydro 1  18L	Bd	75,41
+Denver	Aditivos	Denverfix Chapisco	Gl	86,10
+Denver	Aditivos	Denverfix Chapisco	BD 	265,00
+Denver	Aditivos	Denverfix Chapisco Pt 1 	LT 	23,48
+Denver	Aditivos	Denver Fix Chapisco	TB	1.956,76
+Denver	Aditivos	MC Murafan 38 Chapisco 	Bd	124,45
+Denver	Aditivos	Drykofix Chapisco  18L 	Bd	165,49
+Denver	Aditivos	Denver Desmoldante	GL	58,14
+Denver	Aditivos	Denver Desmoldante	BD	338,00
+Denver	Aditivos	Denver Desmoldante 200 Lts	TB	2.903,00
+Denver	Aditivos	Denver Cal 3,6 Lts	GL	52,90
+Denver	Aditivos	Denver Cal 18 Lts	BD	140,00
+Denver	Aditivos	Denver Cal 200 Lts	TB	1.432,00
+Denver	Aditivos	Denver Desforma	BD	162,50
+Denver	Aditivos	Denver Desforma	TB	1.489,00
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Denver	Auxiliares	Denver Camada separadora	M²	2,14
+Denver	Auxiliares	Denver Aplicador  	Un	275,90
+Denver	Auxiliares	Denver Term. Eps 2 Placas 50cm x 1m = 1M² 25mm	M²	42,38
+Denver	Auxiliares	Denver Term. Eps 20 	MM 	34,35
+Denver	Auxiliares	Solvente 200	Lt	133,70
+Denver	Auxiliares	Solvente 300	Lt	135,30
+Denver	Auxiliares	Solvente 400	Lt	135,30
+Denver	Auxiliares	Solvente 500	Lt	135,30
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Denver	Fita asfáltica auto adesiva	Hidroasfalto 18 Kg	Balde	95,20
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,05x10m	Rolo	30,85
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,10x10m	Rolo	58,95
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,15x10m	Rolo	75,75
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,20x10m	Mt Linear	11,10
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,30x10m	Mt Linear	15,94
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,45x10m	Mt Linear	20,65
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,90x10m 1,35mm	Mt Linear	40,98
+Denver	Fita asfáltica auto adesiva	Denver e Dryko 0,10x1m	Rolo	11,80
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Ernetex	Tela	Tela de Poliéster 1x1	Rolo	6,76
+Ernetex	Tela	Tela de Poliéster 2x2	Rolo	7,76
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+SACHI		PU Sflex 35 BRANCO/PRETO/CINZA	TB	33,08
+SACHI		PU CINZA,PRETO,BRANCO	TB	24,25
+		SELANTE PISCINA C D'AGUA BOX BANHEIRO	TB	104,80
+DISTRIMAC		POXPUR PU 200 BO COMP 3,5 	CJ	445,00
+DISTRIMAC		POX PUR PU 250 BO COMP 1,76	CJ	326,00
+DISTRIMAC		PRIMER EP TRI-COMPONENTE 	CJ	499,00
+SOLUPUR		ESPUMA EXPANSIVA 	UN	32,20
+VIOPOL		SELA TRINCA 	TB	19,96
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+Centergel		Tubo Drenante Geodreno 2,5"	Mt	11,85
+Centergel		Tubo Drenante Geodreno 4"	Mt	15,84
+Centergel		Tubo Drenante Geodreno  6"	Mt	10,15
+Centergel		Geotextil Bidim 200 grs/m²/ op 20 	M²	6,71
+Centergel		Geotextil Bidim 300 grs/m² /op 30	M²	7,25
+Centergel		Camisa Geotextil para tubo 4	M	6,60
+Centergel		Tee 4 pol	UN	22,90
+Centergel		Imperbond Pu 4,2 Kg	Cj	294,26
+Centergel		Papel Craft Duplo	M²	3,99
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+MACCAFERRI		J – Jardim 	M²	19,19
+MACCAFERRI		Mac Drain L Rolo 60m² 2 de largura	M²	40,20
+MACCAFERRI		Mac Drain 2 L Rolo 60m² 2 de largura	M²	41,21
+MACCAFERRI		Mac Drain FP (Forma Perdida)	M²	49,53
+MACCAFERRI		Mac Drain TD	M²	29,31
+MACCAFERRI		Mactex N 300 g	M²	5,89
+MACCAFERRI		Geo composto LGT 2X60m² plástico/tela/geotextil	M²	43,02
+
+Fabricante	Categoria	Material	Unidade Medida	Preço
+MC-BAUCHEMIE		MC PROOF DF 8 BRANCO 12KG    	Bd	367,00
+MC-BAUCHEMIE		MC PROOF DF 9 CINZA 12KG    	Bd	471,00
+MC-BAUCHEMIE		MC-IMPER PU 6KG 				CJ	406,00
+MC-BAUCHEMIE		HYDRO 100 18 KG                 Sc	61,47
+MC-BAUCHEMIE		HYDRO 500 18,2 KG         		Cx	295,00
+MC-BAUCHEMIE		MC-DUR 1300 1KG                 Cj	30,58
+MC-BAUCHEMIE		MC-DUR TX 1300 1KG            	Cj	30,58
+MC-BAUCHEMIE		MC FLEX 450 VE 6,6L				LT	1.148,09
+MC-BAUCHEMIE		MC-PROOF A ASPHALT 20 KG		SC	206,53
+MC-BAUCHEMIE		HYDRO 1 18L						BD	90,25
+MC-BAUCHEMIE		XYPEX MODIFICADO				SC	599,75
+MC-BAUCHEMIE		MC XYPEX CONCENTRADO			SC	638,00
+MC-BAUCHEMIE		XYPEX PATCH´N PLUG				SC	324,00
+MC-BAUCHEMIE		MC PROOF A PRIMER 18L			BD 	141,10
+MC-BAUCHEMIE		MURAFAN 38 18L					BD	135,40
+MC-BAUCHEMIE		MC Fast Block 13kg				CX	178,00
+MC-BAUCHEMIE		MC-FLEX 450 SP 2,5L				LT	444,78
+MC-BAUCHEMIE		MC- PROOF 900 EL 18KG			CX	211,00
+MC-BAUCHEMIE		MC- PROOF MULT 18K				BD	457,80
+MC-BAUCHEMIE		MC-XYPEX ADMIX C 500 20KG		SC	958,00

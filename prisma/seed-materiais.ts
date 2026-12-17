@@ -2,8 +2,8 @@ import { PrismaClient } from '@prisma/client';
 
 const p = new PrismaClient();
 
-// ── Dados brutos (tab-separated: NOME \t UNIDADE \t FORNECEDOR) ─────
-const RAW = `ABRE TRINCAS (ELLUS)	UNIDADE	MERCANTIL
+// ── Dados brutos (tab-separated: NOME \t UN \t REVENDEDOR) ─────
+const RAW = `ABRE TRINCAS (ELLUS)	UN	MERCANTIL
 AÇÚCAR	PEÇA	SUPERMERCADO
 ÁGUA SANITÁRIA	PEÇA	SUPERMERCADO
 ÁLCOOL	PEÇA	SUPERMERCADO
@@ -17,26 +17,26 @@ AREIA (GROSSA)	LATA
 ARGAMASSA ACIII	PACOTE	
 AXTON MANTA LIQUIDA	BALDE	AXTON
 AZULLIM TIRA LIMO	PEÇA	MERCANTIL
-BALDE (REUSO - RECIPIENTE DE PRODUTOS)	UNIDADE	
+BALDE (REUSO - RECIPIENTE DE PRODUTOS)	UN	
 BALDE (REUSO - RECIPIENTE DE PRODUTOS)	Unidade	
 BANDEJA PARA PINTURA	Unidade	
 BIANCO VEDACIT (ADESIVO DE ALTO DESEMPENHO)	BALDE	
 BLOCO DE ESPUMA	PEÇA	CASA SÃO JULIÃO
-BROCA 10" (MADEIRA)	UNIDADE	
-BROCA 10" (METAL)	UNIDADE	
-BROCA 10" (VÍDIA/CONCRETO)	UNIDADE	
-BROCA 12" (MADEIRA)	UNIDADE	
-BROCA 12" (METAL)	UNIDADE	
-BROCA 12" (VÍDIA/CONCRETO)	UNIDADE	
-BROCA 6" (MADEIRA)	UNIDADE	
-BROCA 6" (METAL)	UNIDADE	
-BROCA 6" (VÍDIA/CONCRETO)	UNIDADE	
-BROCA 8" (MADEIRA)	UNIDADE	
-BROCA 8" (METAL)	UNIDADE	
-BROCA 8" (VÍDIA/CONCRETO)	UNIDADE	
-ESCOVA RETANGULAR (TIGRE)	UNIDADE	MERCANTIL
-BROCHA RETANGULAR MADEIRA (MAX)	UNIDADE	MERCANTIL
-CABO DE VASSOURA	UNIDADE	
+BROCA 10" (MADEIRA)	UN	
+BROCA 10" (METAL)	UN	
+BROCA 10" (VÍDIA/CONCRETO)	UN	
+BROCA 12" (MADEIRA)	UN	
+BROCA 12" (METAL)	UN	
+BROCA 12" (VÍDIA/CONCRETO)	UN	
+BROCA 6" (MADEIRA)	UN	
+BROCA 6" (METAL)	UN	
+BROCA 6" (VÍDIA/CONCRETO)	UN	
+BROCA 8" (MADEIRA)	UN	
+BROCA 8" (METAL)	UN	
+BROCA 8" (VÍDIA/CONCRETO)	UN	
+ESCOVA RETANGULAR (TIGRE)	UN	MERCANTIL
+BROCHA RETANGULAR MADEIRA (MAX)	UN	MERCANTIL
+CABO DE VASSOURA	UN	
 CABO PARA MARRETA	PEÇA	MERCANTIL
 CABO PARA ROLO 23"	PEÇA	MERCANTIL
 CADEADO	KG	MERCANTIL
@@ -175,11 +175,11 @@ ENGATE RÁPIDO COM EMENDA	PEÇA	CASA DUARTE
 EPÓXI BASE ÁGUA	BALDE	
 ESCOVA DE AÇO	PEÇA	MERCANTIL
 ESCOVA DE AÇO - MAKITA	PEÇA	MERCANTIL
-ESCOVA DE AÇO TRAMONTINA	UNIDADE	MERCANTIL
+ESCOVA DE AÇO TRAMONTINA	UN	MERCANTIL
 ESMALTE (TINTA)	LATA	
 ESMALTE PU PISCINAS (KIT PARA PINTURA)	BALDE	
 ESPONJA/BUCHA	PEÇA	SUPERMERCADO
-ESPUMA ESPANSIVA (SOLUFIX)	UNIDADE	SACHI
+ESPUMA ESPANSIVA (SOLUFIX)	UN	SACHI
 ESPUMA EXPANSIVA	KG	MERCANTIL
 ESTOPA	PEÇA	SUPERMERCADO
 EXTENSOR PARA ROLO	PEÇA	
@@ -202,7 +202,7 @@ FOLHA DE LIXA DE PAREDE GROSSA (50/50/60)	PEÇA	MERCANTIL
 FOLHA DE LIXA DE PAREDE MÉDIA	PEÇA	MERCANTIL
 FOSFATOL (CONVERTOR DE FERRUGEM)	BALDE	
 FUNDO PREPARADOR PARA PAREDES (BASE ÁGUA)	BALDE	
-GARFO PARA ROLO ATLAS	UNIDADE	MERCANTIL
+GARFO PARA ROLO ATLAS	UN	MERCANTIL
 GARRAFA DE CAFÉ	PEÇA	SUPERMERCADO
 GRAMPO 26/6 C/5000	PEÇA	PAPELARIA REAL
 GUARDANAPO ROLO	PEÇA	SUPERMERCADO
@@ -233,7 +233,7 @@ LIXA 7" MÉDIA	PEÇA	MERCANTIL
 LIXA DE METRO GROSSA	PEÇA	CASA SÃO JULIÃO
 LIXA DE METRO GROSSA	PEÇA	CASA SÃO JULIÃO
 LONA	METRO	UNIÃO AGROPECUARIA
-LONA AZUL	UNIDADE	MERCANTIL
+LONA AZUL	UN	MERCANTIL
 LONA PRETA 4 X 100	METRO	MERCANTIL
 MANGUEIRA (CORRUGADA PARA BOMBA D'ÁGUA - 5")	Metro	
 MANTA (FITA 10 CM)	METRO	
@@ -285,7 +285,7 @@ PINCEL 1"	PEÇA	MERCANTIL
 PINCEL 2"	PEÇA	MERCANTIL
 PINCEL 3"	PEÇA	MERCANTIL
 PLUGUE - TIPO "T" PARA TOMADAS	Unidade	
-PLUGUE/PINO - TIPO "T" PARA TOMADAS	UNIDADE	
+PLUGUE/PINO - TIPO "T" PARA TOMADAS	UN	
 PLUGUE/PINO (FÊMEA 20A)	PEÇA	MERCANTIL
 PLUGUE/PINO (MACHO 10A)	PEÇA	MERCANTIL
 PÓ 2	CAIXA 15KG	VIAPOL
@@ -316,22 +316,22 @@ REQUISIÇÃO C/CÓPIA	PEÇA	PAPELARIA REAL
 RESINA ACRÍLICA (TINTA)	LATA	
 RODO (NOVO)	PEÇA	
 RODO (USADO)	PEÇA	
-ROLO DE ESPUMA (COMPEL - TAM: 15 CM)	UNIDADE	MERCANTIL
-ROLO DE ESPUMA (COMPEL - TAM: 5 CM)	UNIDADE	MERCANTIL
+ROLO DE ESPUMA (COMPEL - TAM: 15 CM)	UN	MERCANTIL
+ROLO DE ESPUMA (COMPEL - TAM: 5 CM)	UN	MERCANTIL
 ROLO DE ESPUMA (TAM: 05CM)	PEÇA	MERCANTIL
 ROLO DE ESPUMA (TAM: 15CM)	PEÇA	MERCANTIL
-ROLO DE ESPUMA (TAM: 23 CM)	UNIDADE	MERCANTIL
-ROLO DE ESPUMA (TAM: 9CM)	UNIDADE	MERCANTIL
-ROLO DE LÃ (COMPEL - TAM: 5 CM)	UNIDADE	MERCANTIL
+ROLO DE ESPUMA (TAM: 23 CM)	UN	MERCANTIL
+ROLO DE ESPUMA (TAM: 9CM)	UN	MERCANTIL
+ROLO DE LÃ (COMPEL - TAM: 5 CM)	UN	MERCANTIL
 ROLO DE LÃ (TAM: 15CM)	ROLO	MERCANTIL
-ROLO DE LÃ (TIGRE – TAM: 23 CM)	UNIDADE	MERCANTIL
+ROLO DE LÃ (TIGRE – TAM: 23 CM)	UN	MERCANTIL
 ROLO DE LÃ (TIGRE – TAM: 23CM - FELPUDO)	PEÇA	CASA SÃO JULIÃO
 ROLO DE LÃ RESPINGO ZERO (TAM: 05CM)	PEÇA	MERCANTIL
 ROLO DE LÃ RESPINGO ZERO (TAM: 09CM)	PEÇA	MERCANTIL
 ROLO DE LÃ RESPINGO ZERO (TAM: 15CM)	PEÇA	MERCANTIL
-ROLO DE LÃ RESPINGO ZERO (TAM: 23 CM)	UNIDADE	MERCANTIL
-ROLO DE LÃ SINT. (COMPEL – TAM: 23CM)	UNIDADE	MERCANTIL
-ROLO DE LÃ SINT. (COMPEL – TAM: 9CM)	UNIDADE	MERCANTIL
+ROLO DE LÃ RESPINGO ZERO (TAM: 23 CM)	UN	MERCANTIL
+ROLO DE LÃ SINT. (COMPEL – TAM: 23CM)	UN	MERCANTIL
+ROLO DE LÃ SINT. (COMPEL – TAM: 9CM)	UN	MERCANTIL
 ROLO DE LÃ SINTÉTICA (TAM: 05CM)	PEÇA	MERCANTIL
 ROLO DE LÃ SINTÉTICA (TAM: 09CM)	PEÇA	MERCANTIL
 ROLO DE LÃ SINTÉTICA (TAM: 15CM)	PEÇA	MERCANTIL
@@ -345,9 +345,9 @@ SACO DE LIXO (CAPAC: 50 LITROS)	PEÇA	SUPERMERCADO
 SACO REFORÇADO DE RAÇÃO	PEÇA	UNIÃO AGROPECUARIA
 SAPÓLIO	PEÇA	IRMÃO ALMEIDA
 SERRINHA	PEÇA	MERCANTIL
-S-FLEX PU 35 (COR: BRANCO)	UNIDADE	SACHI
-S-FLEX PU 35 (COR: CINZA)	UNIDADE	SACHI
-S-FLEX PU 35 (COR: PRETO)	UNIDADE	SACHI
+S-FLEX PU 35 (COR: BRANCO)	UN	SACHI
+S-FLEX PU 35 (COR: CINZA)	UN	SACHI
+S-FLEX PU 35 (COR: PRETO)	UN	SACHI
 SHERWIN WILLIAMS	BALDE	
 SHERWIN WILLIAMS	BALDE	
 SIKAFILL RÁPIDO MANTA LIQ (CINZA – 15L)	BALDE	SIKA
@@ -365,9 +365,9 @@ TINGIDOR	LATA
 TOMADA	PEÇA	
 TOP 700 FIBRAS (18K AXTON)	CAIXA	AXTON
 TOQUE FOSCO	LATA	
-TRINCHA (ATLAS - 300 – TAM: 1")	UNIDADE	MERCANTIL
-TRINCHA (ATLAS - 300 – TAM: 2")	UNIDADE	MERCANTIL
-TRINCHA (ATLAS – 300 – TAM: 3")	UNIDADE	MERCANTIL
+TRINCHA (ATLAS - 300 – TAM: 1")	UN	MERCANTIL
+TRINCHA (ATLAS - 300 – TAM: 2")	UN	MERCANTIL
+TRINCHA (ATLAS – 300 – TAM: 3")	UN	MERCANTIL
 TUBO (CONDUIT/CORRUGADO PARA BOMBA D'ÁGUA)	METRO	
 TUBO (GEODRENO - 2,5”)	METRO	CENTERGEO
 TUBO (GEODRENO - 4")	METRO	CENTERGEO
@@ -382,9 +382,9 @@ SELANTE MS 426 (HARD - PISCINA - CINZA)	BISNAGA
 SELANTE MS 426 (HARD - PISCINA - PRETO)	BISNAGA	
 DESENGRIPANTE	FRASCO	
 TINTA	LATA	
-TÁBUA	UNIDADE	
+TÁBUA	UN	
 MC PROOF DF 8 (Manta acrílica impermeável altamente flexível - 12 Kg)	BALDE	MC - BALCHEMIE
-FITA ALUMÍNIO 25MM X 30M	UNIDADE	
+FITA ALUMÍNIO 25MM X 30M	UN	
 ÁLSAN	BALDE	Mercantil
 FOSFATOL (CONVERTIDOR DE FERRUGEM)	BALDE	
 LÂMPADA	PEÇA	Mercantil
@@ -400,7 +400,7 @@ const UNIT_MAP: Record<string, string> = {
   'M²': 'M2',
   Metro: 'METRO',
   'METRO LINEAR': 'METRO',
-  Unidade: 'UNIDADE',
+  Unidade: 'UN',
   '1 L': 'L',
   '5 L': 'L',
   '18 L': 'L',
@@ -419,8 +419,8 @@ const UNIT_MAP: Record<string, string> = {
   BALDINHO: 'BALDE',
 };
 
-// Catálogo de marcas (upsert distinto, sem auto-link posicional aos materiais)
-const MARCAS: string[] = [
+// Catálogo de fabricantes (upsert distinto, sem auto-link posicional aos materiais)
+const FABRICANTES: string[] = [
   'Mercantil',
   'Centergeo',
   'Ernetex',
@@ -475,7 +475,7 @@ function normForn(raw: string): string | null {
 }
 
 // ── Parse + Dedup ──────────────────────────────────────────────────
-type MaterialRow = { nome: string; unidade: string; fornecedor: string | null };
+type MaterialRow = { nome: string; unidade: string; revendedor: string | null };
 
 function parse(): MaterialRow[] {
   const seen = new Set<string>();
@@ -492,13 +492,13 @@ function parse(): MaterialRow[] {
     const rawForn = (parts[2] ?? '').trim();
 
     const unidade = normUnit(rawUnit);
-    const fornecedor = normForn(rawForn);
+    const revendedor = normForn(rawForn);
 
     const key = `${nome}||${unidade}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
-    rows.push({ nome, unidade, fornecedor });
+    rows.push({ nome, unidade, revendedor });
   }
   return rows;
 }
@@ -533,37 +533,37 @@ async function main() {
     console.log(`  ${rec.nome} (id=${rec.id})`);
   }
 
-  // 2. Fornecedores
+  // 2. Revendedores
   const allForn = [
-    ...new Set(ROWS.filter((r) => r.fornecedor).map((r) => r.fornecedor!)),
+    ...new Set(ROWS.filter((r) => r.revendedor).map((r) => r.revendedor!)),
   ];
-  console.log(`\n--- Fornecedores (${allForn.length}) ---`);
-  const fornMap: Record<string, number> = {};
+  console.log(`\n--- Revendedores (${allForn.length}) ---`);
+  const revMap: Record<string, number> = {};
   for (const nome of allForn) {
-    const existing = await p.fornecedor.findFirst({
+    const existing = await p.revendedor.findFirst({
       where: { nome, tipoInsumo: 'MATERIAL' },
     });
     if (existing) {
-      fornMap[nome] = existing.id;
+      revMap[nome] = existing.id;
       console.log(`  ${existing.nome} (id=${existing.id}) [existente]`);
     } else {
-      const rec = await p.fornecedor.create({
+      const rec = await p.revendedor.create({
         data: { nome, tipoInsumo: 'MATERIAL' },
       });
-      fornMap[nome] = rec.id;
+      revMap[nome] = rec.id;
       console.log(`  ${rec.nome} (id=${rec.id}) [criado]`);
     }
   }
 
-  // 2.5. Catálogo de marcas (upsert distinto, sem auto-link posicional)
-  console.log(`\n--- Marcas (${MARCAS.length}) ---`);
-  for (const nome of MARCAS) {
-    const existing = await p.marca.findFirst({
+  // 2.5. Catálogo de fabricantes (upsert distinto, sem auto-link posicional)
+  console.log(`\n--- Fabricante (${FABRICANTES.length}) ---`);
+  for (const nome of FABRICANTES) {
+    const existing = await p.fabricante.findFirst({
       where: { nome, tipoInsumo: 'MATERIAL' },
     });
     const rec =
       existing ??
-      (await p.marca.create({ data: { nome, tipoInsumo: 'MATERIAL' } }));
+      (await p.fabricante.create({ data: { nome, tipoInsumo: 'MATERIAL' } }));
     console.log(`  ${rec.nome} (id=${rec.id})`);
   }
 
@@ -578,11 +578,11 @@ async function main() {
         data: {
           nome: r.nome,
           unidadeId: umMap[r.unidade],
-          fornecedorId: r.fornecedor ? (fornMap[r.fornecedor] ?? null) : null,
+          revendedorId: r.revendedor ? (revMap[r.revendedor] ?? null) : null,
         },
       });
       criados++;
-      const forn = r.fornecedor ? ` [${r.fornecedor}]` : '';
+      const forn = r.revendedor ? ` [${r.revendedor}]` : '';
       console.log(`  ${r.nome} | ${r.unidade}${forn}`);
     } catch (e: any) {
       erros++;

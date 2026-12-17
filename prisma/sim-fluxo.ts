@@ -238,7 +238,7 @@ async function simular() {
             objetoId: 2, // revestimento
             localId: 1, // sala
             caracteristicaId: 3, // nova
-            unidadeId: 1, // UNIDADE
+            unidadeId: 1, // UN
             quantidade: 10,
             areaM2: 10,
             areaUnidade: 'm2' as const,

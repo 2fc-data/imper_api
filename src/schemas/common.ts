@@ -9,6 +9,8 @@ export interface LookupItem extends BaseLookup {
 }
 
 export interface UnidadeMedida extends BaseLookup {
+  /** Texto exibido nos selects como "Nome - descrição" (opcional). */
+  descricao?: string | null;
   ordem: number;
 }
 

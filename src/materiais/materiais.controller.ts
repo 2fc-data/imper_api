@@ -170,20 +170,20 @@ export class MateriaisController {
     return this.materiaisService.desativarSubcategoria(Number(id));
   }
 
-  // --- CRUD Marcas Materiais ---
+  // --- CRUD Fabricante Materiais ---
 
-  @Get('lookups/marcas')
-  async listarMarcas() {
-    return this.materiaisService.listarMarcas();
+  @Get('lookups/fabricantes')
+  async listarFabricante() {
+    return this.materiaisService.listarFabricante();
   }
 
-  @Post('lookups/marcas')
+  @Post('lookups/fabricantes')
   @Permissions('gerenciar_catalogo')
   async criarMarca(@Body() body: { nome: string }) {
     return this.materiaisService.criarMarca(body);
   }
 
-  @Put('lookups/marcas/:id')
+  @Put('lookups/fabricantes/:id')
   @Permissions('gerenciar_catalogo')
   async atualizarMarca(
     @Param('id') id: string,
@@ -192,7 +192,7 @@ export class MateriaisController {
     return this.materiaisService.atualizarMarca(Number(id), body);
   }
 
-  @Delete('lookups/marcas/:id')
+  @Delete('lookups/fabricantes/:id')
   @Permissions('gerenciar_catalogo')
   async desativarMarca(@Param('id') id: string) {
     return this.materiaisService.desativarMarca(Number(id));

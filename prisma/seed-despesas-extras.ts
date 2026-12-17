@@ -105,9 +105,9 @@ async function main() {
   // Garante unidade de medida padrão
   const um = await p.unidadeMedida.upsert({
     where: {
-      nome_tipoInsumo: { nome: 'UNIDADE', tipoInsumo: 'MATERIAL' },
+      nome_tipoInsumo: { nome: 'UN', tipoInsumo: 'MATERIAL' },
     },
-    create: { nome: 'UNIDADE', tipoInsumo: 'MATERIAL' },
+    create: { nome: 'UN', tipoInsumo: 'MATERIAL' },
     update: {},
   });
 
