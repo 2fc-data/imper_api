@@ -18,7 +18,7 @@ function prismaMock() {
       count: vi.fn(),
       update: vi.fn(),
     },
-    fornecedor: {
+    revendedor: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
       update: vi.fn(),
@@ -56,25 +56,25 @@ describe('CatalogosService.atualizar', () => {
       prisma as unknown as PrismaService,
       new LookupService(),
     );
-    prisma.fornecedor.findFirst.mockResolvedValue(null);
+    prisma.revendedor.findFirst.mockResolvedValue(null);
     prisma.categoria.findFirst.mockResolvedValue(null);
     prisma.subcategoria.findFirst.mockResolvedValue(null);
     prisma.tamanhoEquipamento.findFirst.mockResolvedValue(null);
   });
 
-  it('persiste a troca de tipo do fornecedor', async () => {
-    prisma.fornecedor.findUnique.mockResolvedValue({
+  it('persiste a troca de tipo do revendedor', async () => {
+    prisma.revendedor.findUnique.mockResolvedValue({
       tipoInsumo: 'EQUIPAMENTO',
       cnpj: null,
     });
-    prisma.fornecedor.update.mockResolvedValue({ id: 27 });
+    prisma.revendedor.update.mockResolvedValue({ id: 27 });
 
-    await service.atualizar('fornecedores', 27, {
+    await service.atualizar('revendedores', 27, {
       nome: 'TOP GAS',
       tipoInsumo: 'MATERIAL',
     });
 
-    expect(prisma.fornecedor.update).toHaveBeenCalledWith({
+    expect(prisma.revendedor.update).toHaveBeenCalledWith({
       where: { id: 27 },
       data: expect.objectContaining({
         nome: 'TOP GAS',
@@ -84,34 +84,34 @@ describe('CatalogosService.atualizar', () => {
   });
 
   it('usa o tipo atual como escopo quando nenhum tipo é informado', async () => {
-    prisma.fornecedor.findUnique.mockResolvedValue({
+    prisma.revendedor.findUnique.mockResolvedValue({
       tipoInsumo: 'EPI',
       cnpj: null,
     });
-    prisma.fornecedor.update.mockResolvedValue({ id: 8 });
+    prisma.revendedor.update.mockResolvedValue({ id: 8 });
 
-    await service.atualizar('fornecedores', 8, { nome: 'ACME' });
+    await service.atualizar('revendedores', 8, { nome: 'ACME' });
 
-    expect(prisma.fornecedor.findFirst).toHaveBeenCalledWith(
+    expect(prisma.revendedor.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ tipoInsumo: 'EPI' }),
       }),
     );
-    expect(prisma.fornecedor.update).toHaveBeenCalledWith({
+    expect(prisma.revendedor.update).toHaveBeenCalledWith({
       where: { id: 8 },
       data: { nome: 'ACME' },
     });
   });
 
   it('bloqueia CNPJ já usado no tipo destino', async () => {
-    prisma.fornecedor.findUnique.mockResolvedValue({
+    prisma.revendedor.findUnique.mockResolvedValue({
       tipoInsumo: 'EPI',
       cnpj: '13.425.964/0001-23',
     });
-    prisma.fornecedor.findFirst.mockResolvedValue({ id: 99 });
+    prisma.revendedor.findFirst.mockResolvedValue({ id: 99 });
 
     const erro = await capturarErro(
-      service.atualizar('fornecedores', 27, {
+      service.atualizar('revendedores', 27, {
         nome: 'TOP GAS',
         tipoInsumo: 'MATERIAL',
       }),
@@ -119,7 +119,7 @@ describe('CatalogosService.atualizar', () => {
 
     expect(erro).toBeInstanceOf(AppError);
     expect((erro as AppError).getStatus()).toBe(409);
-    expect(prisma.fornecedor.update).not.toHaveBeenCalled();
+    expect(prisma.revendedor.update).not.toHaveBeenCalled();
   });
 
   it('rejeita tipo divergente em recurso fixo', async () => {

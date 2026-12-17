@@ -48,14 +48,14 @@ export class EpisController {
     return this.episService.listarSubcategorias();
   }
 
-  @Get('lookups/marcas')
-  async listarMarcas() {
-    return this.episService.listarMarcas();
+  @Get('lookups/fabricantes')
+  async listarFabricante() {
+    return this.episService.listarFabricante();
   }
 
-  @Get('lookups/fornecedores')
-  async listarFornecedores() {
-    return this.episService.listarFornecedores();
+  @Get('lookups/revendedores')
+  async listarRevendedores() {
+    return this.episService.listarRevendedores();
   }
 
   @Get('lookups/cores')
@@ -122,13 +122,13 @@ export class EpisController {
     return this.episService.desativarSubcategoria(Number(id));
   }
 
-  @Post('lookups/marcas')
+  @Post('lookups/fabricantes')
   @Permissions('gerenciar_catalogo')
   async criarMarca(@Body() body: { nome: string }) {
     return this.episService.criarMarca(body);
   }
 
-  @Put('lookups/marcas/:id')
+  @Put('lookups/fabricantes/:id')
   @Permissions('gerenciar_catalogo')
   async atualizarMarca(
     @Param('id') id: string,
@@ -137,7 +137,7 @@ export class EpisController {
     return this.episService.atualizarMarca(Number(id), body);
   }
 
-  @Delete('lookups/marcas/:id')
+  @Delete('lookups/fabricantes/:id')
   @Permissions('gerenciar_catalogo')
   async desativarMarca(@Param('id') id: string) {
     return this.episService.desativarMarca(Number(id));
@@ -185,25 +185,25 @@ export class EpisController {
     return this.episService.desativarTamanho(Number(id));
   }
 
-  @Post('lookups/fornecedores')
+  @Post('lookups/revendedores')
   @Permissions('gerenciar_catalogo')
-  async criarFornecedor(@Body() body: { nome: string; cnpj?: string }) {
-    return this.episService.criarFornecedor(body);
+  async criarRevendedor(@Body() body: { nome: string; cnpj?: string }) {
+    return this.episService.criarRevendedor(body);
   }
 
-  @Put('lookups/fornecedores/:id')
+  @Put('lookups/revendedores/:id')
   @Permissions('gerenciar_catalogo')
-  async atualizarFornecedor(
+  async atualizarRevendedor(
     @Param('id') id: string,
     @Body() body: { nome?: string; ativo?: boolean },
   ) {
-    return this.episService.atualizarFornecedor(Number(id), body);
+    return this.episService.atualizarRevendedor(Number(id), body);
   }
 
-  @Delete('lookups/fornecedores/:id')
+  @Delete('lookups/revendedores/:id')
   @Permissions('gerenciar_catalogo')
-  async desativarFornecedor(@Param('id') id: string) {
-    return this.episService.desativarFornecedor(Number(id));
+  async desativarRevendedor(@Param('id') id: string) {
+    return this.episService.desativarRevendedor(Number(id));
   }
 
   @Get('proximo-codigo')

@@ -15,7 +15,7 @@ const mockPrisma = {
   tipoVeiculo: { findMany: vi.fn(), findFirst: vi.fn() },
   tipoManutencao: { findMany: vi.fn() },
   cor: { findMany: vi.fn(), findFirst: vi.fn() },
-  marca: { findMany: vi.fn(), findFirst: vi.fn() },
+  fabricante: { findMany: vi.fn(), findFirst: vi.fn() },
   user: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
   registroKmVeiculo: {
     findUnique: vi.fn(),

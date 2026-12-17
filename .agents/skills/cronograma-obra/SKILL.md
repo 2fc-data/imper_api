@@ -624,7 +624,7 @@ que antecipa a necessidade de materiais e serviços com os lead times necessári
 ### Modelo de tabela de suprimentos:
 
 ```
-| Item            | Quant. | Prazo necessário | Lead time | Data de compra | Fornecedor |
+| Item            | Quant. | Prazo necessário | Lead time | Data de compra | Revendedor |
 |-----------------|--------|-----------------|-----------|----------------|------------|
 | Concreto fck25  | 120m³  | Semana 8        | 3 dias    | Semana 7       | [a definir]|
 | Estr. metálica  | 8,5t   | Semana 12       | 45 dias   | Semana 5       | [a definir]|

@@ -286,7 +286,7 @@ export class SeparacaoService {
    *
    * - Material: saldo real (`SaldoEstoque`), só `tipo=MATERIAL`.
    * - EPI: estoque virtual = mínima + conferido em compras − entregas EM_USO.
-   * - Equipamento: disponíveis do grupo (modelo normalizado + marca) =
+   * - Equipamento: disponíveis do grupo (modelo normalizado + fabricante) =
    *   ativos do grupo − retiradas EM_USO; item aponta para o 1º ativo do grupo.
    */
   private async verificarEstoqueMinimoAposBaixa(dados: {
@@ -303,7 +303,7 @@ export class SeparacaoService {
           select: {
             tipo: true,
             quantidadeMinima: true,
-            fornecedorId: true,
+            revendedorId: true,
             custoUnitario: true,
             saldo: { select: { saldo: true } },
           },
@@ -315,7 +315,7 @@ export class SeparacaoService {
             quantidadeMinima: Number(material.quantidadeMinima ?? 0),
             saldoAtual: Number(material.saldo?.saldo ?? 0),
             usuarioId: dados.usuarioId,
-            fornecedorId: material.fornecedorId ?? null,
+            revendedorId: material.revendedorId ?? null,
             valorUnitario:
               material.custoUnitario != null
                 ? Number(material.custoUnitario)
@@ -330,7 +330,7 @@ export class SeparacaoService {
           where: { id: dados.epiId },
           select: {
             quantidadeMinima: true,
-            fornecedorId: true,
+            revendedorId: true,
             custoUnitario: true,
           },
         });
@@ -356,7 +356,7 @@ export class SeparacaoService {
           quantidadeMinima: minima,
           saldoAtual: saldoVirtual,
           usuarioId: dados.usuarioId,
-          fornecedorId: epi.fornecedorId ?? null,
+          revendedorId: epi.revendedorId ?? null,
           valorUnitario:
             epi.custoUnitario != null ? Number(epi.custoUnitario) : null,
         });
@@ -369,9 +369,9 @@ export class SeparacaoService {
           select: {
             ativo: true,
             modelo: true,
-            marcaId: true,
+            fabricanteId: true,
             quantidadeMinima: true,
-            fornecedorId: true,
+            revendedorId: true,
             custoUnitario: true,
           },
         });
@@ -394,14 +394,14 @@ export class SeparacaoService {
             quantidadeMinima: Number(equipamento.quantidadeMinima ?? 0),
             saldoAtual: (equipamento.ativo ? 1 : 0) - emUso,
             usuarioId: dados.usuarioId,
-            fornecedorId: equipamento.fornecedorId ?? null,
+            revendedorId: equipamento.revendedorId ?? null,
             valorUnitario,
           });
           return;
         }
 
         const grupo = await this.prisma.equipamento.findMany({
-          where: { ativo: true, marcaId: equipamento.marcaId },
+          where: { ativo: true, fabricanteId: equipamento.fabricanteId },
           select: { id: true, modelo: true, quantidadeMinima: true },
           orderBy: { id: 'asc' },
         });
@@ -427,11 +427,11 @@ export class SeparacaoService {
           quantidadeMinima: minima,
           saldoAtual: ids.length - emUso,
           usuarioId: dados.usuarioId,
-          fornecedorId: equipamento.fornecedorId ?? null,
+          revendedorId: equipamento.revendedorId ?? null,
           valorUnitario,
           grupoEquipamento: {
             modelo: equipamento.modelo,
-            marcaId: equipamento.marcaId,
+            fabricanteId: equipamento.fabricanteId,
           },
         });
       }

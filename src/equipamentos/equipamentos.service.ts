@@ -36,8 +36,8 @@ const MAX_LACUNAS = 2000;
 export class EquipamentosService {
   private readonly categorias: LookupCrud;
   private readonly subcategorias: LookupCrud;
-  private readonly marcas: LookupCrud;
-  private readonly fornecedores: LookupCrud;
+  private readonly fabricantes: LookupCrud;
+  private readonly revendedores: LookupCrud;
   private readonly statuses: LookupCrud;
   private readonly estadosConservacao: LookupCrud;
   private readonly tiposManutencao: LookupCrud;
@@ -57,14 +57,14 @@ export class EquipamentosService {
       duplicateMessage: () => 'Subcategoria já cadastrada',
       tipoInsumo: 'EQUIPAMENTO',
     });
-    this.marcas = this.lookup.criarCrud(this.prisma.marca, {
-      labelSingular: 'Marca',
-      duplicateMessage: () => 'Marca já cadastrada',
+    this.fabricantes = this.lookup.criarCrud(this.prisma.fabricante, {
+      labelSingular: 'Fabricante',
+      duplicateMessage: () => 'Fabricante já cadastrado',
       tipoInsumo: 'EQUIPAMENTO',
     });
-    this.fornecedores = this.lookup.criarCrud(this.prisma.fornecedor, {
-      labelSingular: 'Fornecedor',
-      duplicateMessage: () => 'Fornecedor já cadastrado',
+    this.revendedores = this.lookup.criarCrud(this.prisma.revendedor, {
+      labelSingular: 'Revendedor',
+      duplicateMessage: () => 'Revendedor já cadastrado',
       tipoInsumo: 'EQUIPAMENTO',
     });
     this.statuses = this.lookup.criarCrud(this.prisma.statusEquipamento, {
@@ -108,34 +108,53 @@ export class EquipamentosService {
     if (params?.statusId) where.statusId = params.statusId;
     if (params?.categoriaId) where.categoriaId = params.categoriaId;
 
-    return this.prisma.equipamento.findMany({
+    const itens = await this.prisma.equipamento.findMany({
       where,
       include: {
-        marca: true,
+        fabricante: true,
         categoria: true,
         subcategoria: true,
-        fornecedor: true,
+        revendedor: true,
         status: true,
         estadoConservacao: true,
+        unidadeMedida: true,
         responsavel: { select: { id: true, nome: true } },
+        itensListaCompra: {
+          where: { status: 'CONFERIDO' },
+          select: { quantidade: true },
+        },
       },
       orderBy: { descricao: 'asc' },
+    });
+
+    return itens.map((e) => {
+      const totalConferido =
+        e.itensListaCompra?.reduce((acc, i) => acc + Number(i.quantidade), 0) ??
+        0;
+      const estoqueAtual =
+        (e.quantidadeMinima != null ? Number(e.quantidadeMinima) : 0) +
+        totalConferido;
+      return {
+        ...e,
+        totalConferido,
+        estoqueAtual,
+      };
     });
   }
 
   async lookups() {
     const [
-      marcas,
+      fabricantes,
       categorias,
       subcategorias,
-      fornecedores,
+      revendedores,
       statusList,
       estadosConservacao,
       tiposManutencao,
       responsaveis,
       unidadesMedida,
     ] = await Promise.all([
-      this.prisma.marca.findMany({
+      this.prisma.fabricante.findMany({
         where: { ativo: true, tipoInsumo: 'EQUIPAMENTO' },
         orderBy: { nome: 'asc' },
       }),
@@ -147,7 +166,7 @@ export class EquipamentosService {
         where: { ativo: true, tipoInsumo: 'EQUIPAMENTO' },
         orderBy: { nome: 'asc' },
       }),
-      this.prisma.fornecedor.findMany({
+      this.prisma.revendedor.findMany({
         where: { ativo: true },
         distinct: ['nome'],
         orderBy: { nome: 'asc' },
@@ -180,10 +199,10 @@ export class EquipamentosService {
     ]);
 
     return {
-      marcas,
+      fabricantes,
       categorias,
       subcategorias,
-      fornecedores,
+      revendedores,
       statuses: statusList,
       estadosConservacao,
       tiposManutencao,
@@ -249,38 +268,38 @@ export class EquipamentosService {
     return this.subcategorias.desativar(id);
   }
 
-  async listarMarcas() {
-    return this.marcas.listar();
+  async listarFabricante() {
+    return this.fabricantes.listar();
   }
   async criarMarca(data: { nome: string; ordem?: number }) {
-    return this.marcas.criar(data);
+    return this.fabricantes.criar(data);
   }
   async atualizarMarca(
     id: number,
     data: { nome?: string; ordem?: number; ativo?: boolean },
   ) {
-    return this.marcas.atualizar(id, data);
+    return this.fabricantes.atualizar(id, data);
   }
   async desativarMarca(id: number) {
-    return this.marcas.desativar(id);
+    return this.fabricantes.desativar(id);
   }
 
-  async listarFornecedores() {
-    return this.prisma.fornecedor.findMany({
+  async listarRevendedores() {
+    return this.prisma.revendedor.findMany({
       where: { ativo: true },
       distinct: ['nome'],
       orderBy: { nome: 'asc' },
     });
   }
-  async criarFornecedor(data: {
+  async criarRevendedor(data: {
     nome: string;
     cnpj?: string;
     telefone?: string;
     email?: string;
   }) {
-    return this.fornecedores.criar(data);
+    return this.revendedores.criar(data);
   }
-  async atualizarFornecedor(
+  async atualizarRevendedor(
     id: number,
     data: {
       nome?: string;
@@ -290,10 +309,10 @@ export class EquipamentosService {
       ativo?: boolean;
     },
   ) {
-    return this.fornecedores.atualizar(id, data);
+    return this.revendedores.atualizar(id, data);
   }
-  async desativarFornecedor(id: number) {
-    return this.fornecedores.desativar(id);
+  async desativarRevendedor(id: number) {
+    return this.revendedores.desativar(id);
   }
 
   async listarStatus() {
@@ -368,12 +387,13 @@ export class EquipamentosService {
     const equip = await this.prisma.equipamento.findUnique({
       where: { id },
       include: {
-        marca: true,
+        fabricante: true,
         categoria: true,
         subcategoria: true,
-        fornecedor: true,
+        revendedor: true,
         status: true,
         estadoConservacao: true,
+        unidadeMedida: true,
         responsavel: { select: { id: true, nome: true } },
         retiradas: {
           take: 10,

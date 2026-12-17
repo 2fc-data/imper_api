@@ -1,6 +1,6 @@
 /**
- * Seed da frota — veículos + lookups (marcas, cores) de apoio.
- * Idempotente: upsert de cores/marcas por nome e de veículos por placa.
+ * Seed da frota — veículos + lookups (fabricantes, cores) de apoio.
+ * Idempotente: upsert de cores/fabricantes por nome e de veículos por placa.
  *
  * Uso: npx tsx prisma/seed-veiculos.ts
  */
@@ -15,7 +15,7 @@ const CORES = [
   { nome: 'Prata', codigoHex: '#C0C0C0' },
 ];
 
-const MARCAS = ['VOLKSWAGEN', 'FIAT'];
+const FABRICANTES = ['VOLKSWAGEN', 'FIAT'];
 
 type VeiculoSeed = {
   nome: string;
@@ -131,24 +131,24 @@ async function main() {
     cores.set(c.nome, r.id);
   }
 
-  const marcas = new Map<string, number>();
-  for (const nome of MARCAS) {
-    const existente = await p.marca.findFirst({
+  const fabricantes = new Map<string, number>();
+  for (const nome of FABRICANTES) {
+    const existente = await p.fabricante.findFirst({
       where: { nome, tipoInsumo: 'VEICULO' },
     });
     const r = existente
-      ? await p.marca.update({
+      ? await p.fabricante.update({
           where: { id: existente.id },
           data: { ativo: true },
         })
-      : await p.marca.create({
+      : await p.fabricante.create({
           data: { nome, ativo: true, tipoInsumo: 'VEICULO' },
         });
-    marcas.set(nome, r.id);
+    fabricantes.set(nome, r.id);
   }
 
   for (const v of VEICULOS) {
-    const fabricanteId = marcas.get(v.fabricante);
+    const fabricanteId = fabricantes.get(v.fabricante);
     const corId = cores.get(v.cor);
     if (!fabricanteId || !corId)
       throw new Error(`Lookup faltando para ${v.nome} ${v.placa}`);
@@ -181,7 +181,7 @@ async function main() {
   }
 
   console.log(
-    `\n🚗 ${VEICULOS.length} veículos, ${CORES.length} cores, ${MARCAS.length} marcas`,
+    `\n🚗 ${VEICULOS.length} veículos, ${CORES.length} cores, ${FABRICANTES.length} fabricantes`,
   );
 }
 

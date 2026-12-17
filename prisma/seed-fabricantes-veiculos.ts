@@ -29,10 +29,10 @@ const MONTADORAS_VEICULOS = [
 ];
 
 async function main() {
-  console.log('--- Sincronizando Marcas de Veículos ---');
+  console.log('--- Sincronizando Fabricante de Veículos ---');
 
   // 1. Reativar Volkswagen se existir
-  await p.marca.updateMany({
+  await p.fabricante.updateMany({
     where: { nome: { in: ['VOLKSWAGEN', 'Volkswagen'] }, tipoInsumo: 'VEICULO' },
     data: { ativo: true },
   });
@@ -40,7 +40,7 @@ async function main() {
   // 2. Upsert/create montadoras
   let adicionadas = 0;
   for (const nome of MONTADORAS_VEICULOS) {
-    const existing = await p.marca.findFirst({
+    const existing = await p.fabricante.findFirst({
       where: {
         nome: { equals: nome },
         tipoInsumo: 'VEICULO',
@@ -49,37 +49,37 @@ async function main() {
 
     if (!existing) {
       // Checa case-insensitive
-      const existingCase = await p.marca.findFirst({
+      const existingCase = await p.fabricante.findFirst({
         where: {
           tipoInsumo: 'VEICULO',
           nome: { equals: nome.toUpperCase() },
         },
       });
       if (existingCase) {
-        await p.marca.update({
+        await p.fabricante.update({
           where: { id: existingCase.id },
           data: { ativo: true },
         });
-        console.log(`  = Marca existente reativada: ${existingCase.nome} (id=${existingCase.id})`);
+        console.log(`  = Fabricante existente reativada: ${existingCase.nome} (id=${existingCase.id})`);
         continue;
       }
 
-      const rec = await p.marca.create({
+      const rec = await p.fabricante.create({
         data: { nome, tipoInsumo: 'VEICULO', ativo: true },
       });
       adicionadas++;
-      console.log(`  + Marca de veículo criada: ${rec.nome} (id=${rec.id})`);
+      console.log(`  + Fabricante de veículo criada: ${rec.nome} (id=${rec.id})`);
     } else {
       if (!existing.ativo) {
-        await p.marca.update({ where: { id: existing.id }, data: { ativo: true } });
-        console.log(`  = Marca existente reativada: ${existing.nome} (id=${existing.id})`);
+        await p.fabricante.update({ where: { id: existing.id }, data: { ativo: true } });
+        console.log(`  = Fabricante existente reativada: ${existing.nome} (id=${existing.id})`);
       } else {
-        console.log(`  = Marca já existente e ativa: ${existing.nome} (id=${existing.id})`);
+        console.log(`  = Fabricante já existente e ativa: ${existing.nome} (id=${existing.id})`);
       }
     }
   }
 
-  console.log(`\n✅ Concluído: ${adicionadas} novas marcas de veículos cadastradas.`);
+  console.log(`\n✅ Concluído: ${adicionadas} novas fabricantes de veículos cadastradas.`);
 }
 
 main()

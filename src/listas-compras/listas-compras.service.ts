@@ -27,12 +27,12 @@ const INCLUDE_ITEM: Prisma.ListaCompraItemInclude = {
     include: {
       unidade: true,
       saldo: true,
-      fornecedor: { select: { id: true, nome: true } },
+      revendedor: { select: { id: true, nome: true } },
     },
   },
   epi: { include: { unidadeMedida: true } },
   equipamento: { include: { unidadeMedida: true } },
-  fornecedor: { select: { id: true, nome: true } },
+  revendedor: { select: { id: true, nome: true } },
   adicionadoPor: { select: { id: true, nome: true } },
   compradoPor: { select: { id: true, nome: true } },
 };
@@ -53,10 +53,10 @@ export interface VerificarEstoqueMinimoInput {
   /** Estoque real (Material), virtual (EPI) ou disponível do grupo (Equipamento). */
   saldoAtual: number;
   usuarioId: number;
-  fornecedorId?: number | null;
+  revendedorId?: number | null;
   valorUnitario?: number | null;
-  /** Grupo modelo+marca do equipamento, para dedupe entre ativos do mesmo grupo. */
-  grupoEquipamento?: { modelo: string | null; marcaId: number | null };
+  /** Grupo modelo+fabricante do equipamento, para dedupe entre ativos do mesmo grupo. */
+  grupoEquipamento?: { modelo: string | null; fabricanteId: number | null };
 }
 
 @Injectable()
@@ -214,7 +214,7 @@ export class ListasComprasService {
           epiId: input.epiId ?? null,
           equipamentoId: input.equipamentoId ?? null,
           quantidade,
-          fornecedorId: input.fornecedorId ?? null,
+          revendedorId: input.revendedorId ?? null,
           valorUnitario: input.valorUnitario ?? null,
           adicionadoPorId: input.usuarioId,
           automatico: true,
@@ -275,14 +275,14 @@ export class ListasComprasService {
         const itens = await this.prisma.listaCompraItem.findMany({
           where: { listaId, equipamentoId: { not: null } },
           select: {
-            equipamento: { select: { modelo: true, marcaId: true } },
+            equipamento: { select: { modelo: true, fabricanteId: true } },
           },
         });
         return itens.some(
           (i) =>
             i.equipamento?.modelo != null &&
             normalize(i.equipamento.modelo) === modeloNorm &&
-            i.equipamento.marcaId === grupo.marcaId,
+            i.equipamento.fabricanteId === grupo.fabricanteId,
         );
       }
     }
@@ -320,14 +320,14 @@ export class ListasComprasService {
       );
     }
 
-    await this.validarFornecedores(input.itens);
+    await this.validarRevendedores(input.itens);
 
     const resolvidos: {
       materialId?: number;
       epiId?: number;
       equipamentoId?: number;
       quantidade: number;
-      fornecedorId: number | null;
+      revendedorId: number | null;
       valorUnitario: number | null;
       dataCompra: Date | null;
     }[] = [];
@@ -335,7 +335,7 @@ export class ListasComprasService {
       resolvidos.push({
         ...(await this.resolverItem(tipo, item.itemId)),
         quantidade: item.quantidade,
-        fornecedorId: item.fornecedorId ?? null,
+        revendedorId: item.revendedorId ?? null,
         valorUnitario: item.valorUnitario ?? null,
         dataCompra: this.parseDataCompra(item.dataCompra),
       });
@@ -397,7 +397,7 @@ export class ListasComprasService {
           where: { id: atual.id },
           data: {
             quantidade: r.quantidade,
-            fornecedorId: r.fornecedorId,
+            revendedorId: r.revendedorId,
             valorUnitario: r.valorUnitario,
             dataCompra: r.dataCompra,
           },
@@ -411,7 +411,7 @@ export class ListasComprasService {
             epiId: r.epiId ?? null,
             equipamentoId: r.equipamentoId ?? null,
             quantidade: r.quantidade,
-            fornecedorId: r.fornecedorId,
+            revendedorId: r.revendedorId,
             valorUnitario: r.valorUnitario,
             dataCompra: r.dataCompra,
             adicionadoPorId: usuarioId,
@@ -678,8 +678,8 @@ export class ListasComprasService {
       (valorUnitario != null
         ? Number((valorUnitario * quantidade).toFixed(2))
         : null);
-    const fornecedorId =
-      input.fornecedorId !== undefined ? input.fornecedorId : item.fornecedorId;
+    const revendedorId =
+      input.revendedorId !== undefined ? input.revendedorId : item.revendedorId;
     const dataCompra = input.dataCompra
       ? new Date(input.dataCompra)
       : (item.dataCompra ?? new Date());
@@ -701,7 +701,7 @@ export class ListasComprasService {
         status: 'COMPRADO',
         valorUnitario,
         custoReal,
-        fornecedorId,
+        revendedorId,
         dataCompra,
         formaPagamento,
         metodoPagamento,
@@ -761,25 +761,25 @@ export class ListasComprasService {
     return Number.isNaN(data.getTime()) ? null : data;
   }
 
-  private async validarFornecedores(
-    itens: { fornecedorId?: number | null }[],
+  private async validarRevendedores(
+    itens: { revendedorId?: number | null }[],
   ): Promise<void> {
     const ids = [
       ...new Set(
         itens
-          .map((i) => i.fornecedorId)
+          .map((i) => i.revendedorId)
           .filter((id): id is number => typeof id === 'number'),
       ),
     ];
     if (ids.length === 0) return;
-    const encontrados = await this.prisma.fornecedor.findMany({
+    const encontrados = await this.prisma.revendedor.findMany({
       where: { id: { in: ids } },
       select: { id: true },
     });
     const existentes = new Set(encontrados.map((f) => f.id));
     const ausente = ids.find((id) => !existentes.has(id));
     if (ausente != null) {
-      throw new BadRequestException(`Fornecedor #${ausente} não encontrado`);
+      throw new BadRequestException(`Revendedor #${ausente} não encontrado`);
     }
   }
 

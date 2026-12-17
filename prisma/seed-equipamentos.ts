@@ -432,9 +432,9 @@ async function main() {
   // 2. Unidade de medida
   const um = await p.unidadeMedida.upsert({
     where: {
-      nome_tipoInsumo: { nome: 'UNIDADE', tipoInsumo: 'EQUIPAMENTO' },
+      nome_tipoInsumo: { nome: 'UN', tipoInsumo: 'EQUIPAMENTO' },
     },
-    create: { nome: 'UNIDADE', tipoInsumo: 'EQUIPAMENTO' },
+    create: { nome: 'UN', tipoInsumo: 'EQUIPAMENTO' },
     update: {},
   });
   console.log(`\n--- Unidade: ${um.nome} (id=${um.id}) ---`);

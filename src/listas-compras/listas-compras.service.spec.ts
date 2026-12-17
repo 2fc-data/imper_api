@@ -34,7 +34,7 @@ const mockPrisma = {
   material: { findFirst: vi.fn() },
   epi: { findFirst: vi.fn() },
   equipamento: { findFirst: vi.fn() },
-  fornecedor: { findMany: vi.fn() },
+  revendedor: { findMany: vi.fn() },
   notificacao: { create: vi.fn() },
 };
 
@@ -197,7 +197,7 @@ describe('ListasComprasService — salvarItens', () => {
           epiId: null,
           equipamentoId: null,
           quantidade: 2,
-          fornecedorId: null,
+          revendedorId: null,
           valorUnitario: null,
           dataCompra: null,
           adicionadoPorId: 99,
@@ -207,7 +207,7 @@ describe('ListasComprasService — salvarItens', () => {
     expect(r.id).toBe(1);
   });
 
-  it('persiste fornecedor, valor unitário e data do item', async () => {
+  it('persiste revendedor, valor unitário e data do item', async () => {
     mockPrisma.listaCompra.findFirst.mockResolvedValue({
       id: 5,
       status: 'ABERTA',
@@ -217,7 +217,7 @@ describe('ListasComprasService — salvarItens', () => {
       status: 'ABERTA',
     });
     mockPrisma.material.findFirst.mockResolvedValue({ id: 7 });
-    mockPrisma.fornecedor.findMany.mockResolvedValue([{ id: 2 }]);
+    mockPrisma.revendedor.findMany.mockResolvedValue([{ id: 2 }]);
     mockPrisma.listaCompraItem.deleteMany.mockResolvedValue({ count: 0 });
     mockPrisma.listaCompraItem.createMany.mockResolvedValue({ count: 1 });
 
@@ -231,7 +231,7 @@ describe('ListasComprasService — salvarItens', () => {
           {
             itemId: 7,
             quantidade: 2,
-            fornecedorId: 2,
+            revendedorId: 2,
             valorUnitario: 9.9,
             dataCompra: '2026-11-10',
           },
@@ -240,7 +240,7 @@ describe('ListasComprasService — salvarItens', () => {
       42,
     );
 
-    expect(mockPrisma.fornecedor.findMany).toHaveBeenCalledWith({
+    expect(mockPrisma.revendedor.findMany).toHaveBeenCalledWith({
       where: { id: { in: [2] } },
       select: { id: true },
     });
@@ -252,7 +252,7 @@ describe('ListasComprasService — salvarItens', () => {
           epiId: null,
           equipamentoId: null,
           quantidade: 2,
-          fornecedorId: 2,
+          revendedorId: 2,
           valorUnitario: 9.9,
           dataCompra: new Date('2026-11-10'),
           adicionadoPorId: 42,
@@ -261,10 +261,10 @@ describe('ListasComprasService — salvarItens', () => {
     });
   });
 
-  it('rejeita fornecedor inexistente', async () => {
+  it('rejeita revendedor inexistente', async () => {
     mockPrisma.listaCompra.findFirst.mockResolvedValue(null);
     mockPrisma.material.findFirst.mockResolvedValue({ id: 7 });
-    mockPrisma.fornecedor.findMany.mockResolvedValue([]);
+    mockPrisma.revendedor.findMany.mockResolvedValue([]);
 
     await expect(
       servico().salvarItens(
@@ -272,7 +272,7 @@ describe('ListasComprasService — salvarItens', () => {
         'LOJA',
         3,
         2026,
-        { itens: [{ itemId: 7, quantidade: 1, fornecedorId: 99 }] },
+        { itens: [{ itemId: 7, quantidade: 1, revendedorId: 99 }] },
         1,
       ),
     ).rejects.toThrow(BadRequestException);
@@ -421,7 +421,7 @@ describe('ListasComprasService — salvarItens', () => {
           epiId: 3,
           equipamentoId: null,
           quantidade: 10,
-          fornecedorId: null,
+          revendedorId: null,
           valorUnitario: null,
           dataCompra: null,
           adicionadoPorId: 42,
@@ -607,7 +607,7 @@ describe('transições', () => {
             id: 11,
             quantidade: 2,
             valorUnitario: null,
-            fornecedorId: null,
+            revendedorId: null,
             dataCompra: null,
           },
         ],
@@ -630,7 +630,7 @@ describe('transições', () => {
         status: 'COMPRADO',
         valorUnitario: 12.5,
         custoReal: 25,
-        fornecedorId: null,
+        revendedorId: null,
         dataCompra: expect.any(Date),
         compradoPorId: 9,
         compradoEm: expect.any(Date),
@@ -652,7 +652,7 @@ describe('transições', () => {
             id: 11,
             quantidade: 3,
             valorUnitario: 4,
-            fornecedorId: 2,
+            revendedorId: 2,
             dataCompra: null,
           },
         ],
@@ -680,7 +680,7 @@ describe('transições', () => {
         status: 'COMPRADO',
         valorUnitario: 4,
         custoReal: 10,
-        fornecedorId: 2,
+        revendedorId: 2,
         dataCompra: new Date('2026-11-10'),
         compradoPorId: 9,
         compradoEm: expect.any(Date),
