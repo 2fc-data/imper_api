@@ -3,6 +3,7 @@ import {
   listarListaComprasQuerySchema,
   recusarListaSchema,
   salvarItensListaSchema,
+  salvarPagamentoListaSchema,
 } from './listas-compras.js';
 
 describe('listarListaComprasQuerySchema', () => {
@@ -82,5 +83,47 @@ describe('comprarItemSchema', () => {
     expect(comprarItemSchema.safeParse({}).success).toBe(true);
     expect(comprarItemSchema.safeParse({ custoReal: 12.5 }).success).toBe(true);
     expect(comprarItemSchema.safeParse({ custoReal: -1 }).success).toBe(false);
+  });
+
+  it('não aceita campos de pagamento no item (agora são da lista)', () => {
+    const r = comprarItemSchema.safeParse({
+      custoReal: 10,
+      formaPagamento: 'PIX',
+      metodoPagamento: 'AVISTA',
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data).not.toHaveProperty('formaPagamento');
+      expect(r.data).not.toHaveProperty('metodoPagamento');
+    }
+  });
+});
+
+describe('salvarPagamentoListaSchema', () => {
+  it('aceita forma/método válidos, nulos e corpo vazio', () => {
+    expect(
+      salvarPagamentoListaSchema.safeParse({
+        formaPagamento: 'PIX',
+        metodoPagamento: 'AVISTA',
+      }).success,
+    ).toBe(true);
+    expect(
+      salvarPagamentoListaSchema.safeParse({
+        formaPagamento: null,
+        metodoPagamento: null,
+      }).success,
+    ).toBe(true);
+    expect(salvarPagamentoListaSchema.safeParse({}).success).toBe(true);
+  });
+
+  it('rejeita valores fora dos enums', () => {
+    expect(
+      salvarPagamentoListaSchema.safeParse({ formaPagamento: 'CHEQUE' })
+        .success,
+    ).toBe(false);
+    expect(
+      salvarPagamentoListaSchema.safeParse({ metodoPagamento: 'EMBALADO' })
+        .success,
+    ).toBe(false);
   });
 });

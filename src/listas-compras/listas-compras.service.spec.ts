@@ -494,6 +494,8 @@ describe('transições', () => {
         enviadoPorId: 9,
         enviadoEm: expect.any(Date),
         motivoRecusa: null,
+        formaPagamento: null,
+        metodoPagamento: null,
       },
     });
     expect(mockPrisma.listaCompraItem.updateMany).toHaveBeenCalledWith({
@@ -504,8 +506,6 @@ describe('transições', () => {
         dataCompra: null,
         compradoPorId: null,
         compradoEm: null,
-        formaPagamento: null,
-        metodoPagamento: null,
       },
     });
   });

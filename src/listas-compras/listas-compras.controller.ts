@@ -22,7 +22,9 @@ import {
   type RecusarListaInput,
   recusarListaSchema,
   type SalvarItensListaInput,
+  type SalvarPagamentoListaInput,
   salvarItensListaSchema,
+  salvarPagamentoListaSchema,
 } from '../schemas/listas-compras.js';
 import { ListasComprasService } from './listas-compras.service.js';
 
@@ -180,6 +182,16 @@ export class ListasComprasController {
       body,
       req.user?.id ?? 0,
     );
+  }
+
+  @Post(':id/pagamento')
+  @Permissions('aprovar_lista_compras')
+  async salvarPagamento(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(salvarPagamentoListaSchema))
+    body: SalvarPagamentoListaInput,
+  ) {
+    return this.service.salvarPagamento(Number(id), body);
   }
 
   @Post(':id/itens/:itemId/conferir')

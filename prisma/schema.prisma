@@ -993,6 +993,8 @@ model ListaCompra {
   aprovadoPorId          Int?
   aprovadoEm             DateTime?
   tipoDespesaId          Int?
+  formaPagamento         FormaPagamento?
+  metodoPagamento        MetodoPagamento?
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
 
@@ -1020,8 +1022,6 @@ model ListaCompraItem {
   revendedorId    Int?
   dataCompra      DateTime?
   status          StatusItemLista @default(PENDENTE)
-  formaPagamento  FormaPagamento?
-  metodoPagamento MetodoPagamento?
   automatico      Boolean         @default(false)
   saldoNoDisparo  Decimal?        @db.Decimal(12, 3)
   quantidadeMinimaNoDisparo Decimal? @db.Decimal(12, 3)

@@ -5,7 +5,7 @@ import {
   criarComCodigoSequencial,
 } from '../lib/codigo-sequencial.js';
 import { AppError } from '../lib/errors.js';
-import { normalize } from '../lib/utils.js';
+import { formatarDataBR, normalize } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 type VeiculoLookupsInput = {
@@ -358,7 +358,7 @@ export class VeiculosService {
     if (existeRegistro) {
       throw new AppError(
         409,
-        `Já existe registro de km para este veículo em ${dataRegistro.toISOString().slice(0, 10)}`,
+        `Já existe registro de km para este veículo em ${formatarDataBR(dataRegistro)}`,
       );
     }
 
@@ -498,7 +498,7 @@ export class VeiculosService {
         if (kmNovo < 0) {
           throw new AppError(
             422,
-            `Odômetro do registro de ${r.data.toISOString().slice(0, 10)} ficou menor que o registro anterior; ajuste a ordem das datas`,
+            `Odômetro do registro de ${formatarDataBR(r.data)} ficou menor que o registro anterior; ajuste a ordem das datas`,
           );
         }
         if (kmNovo !== Number(r.kmPercorrido)) {

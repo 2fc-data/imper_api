@@ -211,7 +211,7 @@ describe('PlanejamentoService', () => {
       ]);
 
       await expect(salvarComVeiculo('2026-11-11')).rejects.toThrow(
-        /Kombi.*em manutenção na data prevista 2026-11-11/,
+        /Kombi.*em manutenção na data prevista 11\/11\/2026/,
       );
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });

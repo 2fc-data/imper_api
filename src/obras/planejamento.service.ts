@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { config } from '../config.js';
+import { formatarDataBR } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
 import type {
@@ -609,7 +610,7 @@ export class PlanejamentoService {
 
       if (emManutencao) {
         throw new BadRequestException(
-          `O veículo "${veiculo.nome}" está em manutenção na data prevista ${alvo}. ` +
+          `O veículo "${veiculo.nome}" está em manutenção na data prevista ${formatarDataBR(alvo)}. ` +
             'Escolha outro veículo ou altere a Data Prevista da atividade.',
         );
       }
@@ -687,7 +688,7 @@ export class PlanejamentoService {
             descricao: montarRotuloAtividade(ativ),
             etapa: etapa.nome,
             dataPrevisao: exec.dataPrevisao
-              ? new Date(exec.dataPrevisao).toLocaleDateString('pt-BR')
+              ? formatarDataBR(exec.dataPrevisao)
               : null,
             materiais,
             epis,

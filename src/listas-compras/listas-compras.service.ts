@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ComprarItemInput,
   SalvarItensListaInput,
+  SalvarPagamentoListaInput,
 } from '../schemas/listas-compras.js';
 
 export const TRAVADOS = ['ENVIADA', 'APROVADA', 'COMPRADA'] as const;
@@ -487,6 +488,8 @@ export class ListasComprasService {
         enviadoPorId: usuarioId,
         enviadoEm: new Date(),
         motivoRecusa: null,
+        formaPagamento: null,
+        metodoPagamento: null,
       },
     });
     if (r.count === 0) {
@@ -502,8 +505,6 @@ export class ListasComprasService {
         dataCompra: null,
         compradoPorId: null,
         compradoEm: null,
-        formaPagamento: null,
-        metodoPagamento: null,
       },
     });
     return this.buscarOuFalhar(id);
@@ -683,14 +684,6 @@ export class ListasComprasService {
     const dataCompra = input.dataCompra
       ? new Date(input.dataCompra)
       : (item.dataCompra ?? new Date());
-    const formaPagamento =
-      input.formaPagamento !== undefined
-        ? (input.formaPagamento as FormaPagamento | null)
-        : item.formaPagamento;
-    const metodoPagamento =
-      input.metodoPagamento !== undefined
-        ? (input.metodoPagamento as MetodoPagamento | null)
-        : item.metodoPagamento;
     const r = await this.prisma.listaCompraItem.updateMany({
       where: {
         id: itemId,
@@ -703,8 +696,6 @@ export class ListasComprasService {
         custoReal,
         revendedorId,
         dataCompra,
-        formaPagamento,
-        metodoPagamento,
         compradoPorId: usuarioId,
         compradoEm: new Date(),
       },
@@ -713,6 +704,29 @@ export class ListasComprasService {
       throw new BadRequestException('Item já comprado ou não pertence à lista');
     }
     await this.marcarCompradaSeNecessario(listaId);
+    return this.buscarOuFalhar(listaId);
+  }
+
+  async salvarPagamento(listaId: number, input: SalvarPagamentoListaInput) {
+    const lista = await this.buscarOuFalhar(listaId);
+    if (lista.status !== 'APROVADA' && lista.status !== 'ENVIADA') {
+      throw new ConflictException(
+        'Pagamento só em listas aprovadas (ou enviadas)',
+      );
+    }
+    await this.prisma.listaCompra.update({
+      where: { id: listaId },
+      data: {
+        formaPagamento:
+          input.formaPagamento !== undefined
+            ? (input.formaPagamento as FormaPagamento | null)
+            : lista.formaPagamento,
+        metodoPagamento:
+          input.metodoPagamento !== undefined
+            ? (input.metodoPagamento as MetodoPagamento | null)
+            : lista.metodoPagamento,
+      },
+    });
     return this.buscarOuFalhar(listaId);
   }
 

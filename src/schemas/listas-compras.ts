@@ -1,5 +1,16 @@
 import { z } from 'zod';
 
+const FormaPagamentoEnum = z.enum([
+  'DINHEIRO',
+  'PIX',
+  'CARTAO_CREDITO',
+  'CARTAO_DEBITO',
+  'BOLETO',
+  'TRANSFERENCIA',
+]);
+
+const MetodoPagamentoEnum = z.enum(['AVISTA', 'APRAZO', 'PARCELADO']);
+
 const dataCompraSchema = z
   .string()
   .trim()
@@ -48,20 +59,13 @@ export const comprarItemSchema = z.object({
   revendedorId: z.number().int().positive().nullable().optional(),
   valorUnitario: z.number().nonnegative().nullable().optional(),
   dataCompra: dataCompraSchema,
-  formaPagamento: z
-    .enum([
-      'DINHEIRO',
-      'PIX',
-      'CARTAO_CREDITO',
-      'CARTAO_DEBITO',
-      'BOLETO',
-      'TRANSFERENCIA',
-    ])
-    .nullable()
-    .optional(),
-  metodoPagamento: z
-    .enum(['AVISTA', 'APRAZO', 'PARCELADO'])
-    .nullable()
-    .optional(),
 });
 export type ComprarItemInput = z.infer<typeof comprarItemSchema>;
+
+export const salvarPagamentoListaSchema = z.object({
+  formaPagamento: FormaPagamentoEnum.nullable().optional(),
+  metodoPagamento: MetodoPagamentoEnum.nullable().optional(),
+});
+export type SalvarPagamentoListaInput = z.infer<
+  typeof salvarPagamentoListaSchema
+>;
