@@ -9,6 +9,7 @@ import { OrcamentosService } from '../orcamentos/orcamentos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { PagamentoAprovacaoInput } from '../schemas/orcamentos.js';
 import type {
+  AprovarAditivoPortalInput,
   AtualizarPerfilInput,
   AvaliarAtividadePortalInput,
 } from '../schemas/portal.js';
@@ -83,7 +84,10 @@ export class PortalService {
             s.parcelas === pagamento.numeroParcelas,
         );
       if (!combina) {
-        throw new AppError(400, 'Escolha uma das formas de pagamento sugeridas');
+        throw new AppError(
+          400,
+          'Escolha uma das formas de pagamento sugeridas',
+        );
       }
     }
     const resultado = await this.orcamentos.aprovar(id, userId, pagamento);
@@ -208,6 +212,23 @@ export class PortalService {
             },
           },
         },
+        aditivos: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            itens: {
+              include: {
+                servicoItem: true,
+                unidade: true,
+                material: {
+                  select: { id: true, nome: true, unidadeId: true },
+                },
+                epi: {
+                  select: { id: true, nome: true, unidadeMedidaId: true },
+                },
+              },
+            },
+          },
+        },
       },
     });
     if (!obra) throw new AppError(404, 'Obra não encontrada');
@@ -219,6 +240,63 @@ export class PortalService {
     });
 
     return { ...obra, etapas };
+  }
+
+  async aprovarAditivoPortal(
+    userId: number,
+    aditivoId: number,
+    body: AprovarAditivoPortalInput,
+  ) {
+    const aditivo = await this.prisma.aditivoObra.findUnique({
+      where: { id: aditivoId },
+      include: { obra: true },
+    });
+    if (!aditivo) throw new AppError(404, 'Aditivo não encontrado');
+    if (aditivo.status !== 'PENDENTE') {
+      throw new AppError(409, 'Aditivo já foi processado');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const aprovado = await tx.aditivoObra.update({
+        where: { id: aditivoId },
+        data: {
+          status: 'APROVADO',
+          aprovadoPorId: userId,
+          aprovadoEm: new Date(),
+        },
+      });
+
+      await tx.obra.update({
+        where: { id: aditivo.obraId },
+        data: { valorContratado: { increment: aprovado.valor } },
+      });
+
+      return { aditivo: aprovado };
+    });
+  }
+
+  async recusarAditivoPortal(
+    userId: number,
+    aditivoId: number,
+    motivo?: string,
+  ) {
+    const aditivo = await this.prisma.aditivoObra.findUnique({
+      where: { id: aditivoId },
+    });
+    if (!aditivo) throw new AppError(404, 'Aditivo não encontrado');
+    if (aditivo.status !== 'PENDENTE') {
+      throw new AppError(409, 'Aditivo já foi processado');
+    }
+
+    const recusado = await this.prisma.aditivoObra.update({
+      where: { id: aditivoId },
+      data: {
+        status: 'RECUSADO',
+        aprovadoPorId: userId,
+        aprovadoEm: new Date(),
+      },
+    });
+    return { aditivo: recusado };
   }
 
   private async obraAcessivel(userId: number, obraId: number) {

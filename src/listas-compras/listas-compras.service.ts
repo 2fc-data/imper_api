@@ -790,6 +790,186 @@ export class ListasComprasService {
     return this.buscarOuFalhar(listaId);
   }
 
+  async listarPreListaEstoqueMinimo(tipo: TipoListaCompra) {
+    if (tipo === 'MATERIAL') {
+      const materiais = await this.prisma.material.findMany({
+        where: {
+          status: 'ATIVO',
+          tipo: 'MATERIAL',
+          quantidadeMinima: { not: null },
+        },
+        include: {
+          unidade: { select: { nome: true } },
+          revendedor: { select: { id: true, nome: true } },
+          saldo: { select: { saldo: true } },
+          itensListaCompra: {
+            where: { status: 'CONFERIDO' },
+            select: { quantidade: true },
+          },
+        },
+        orderBy: { nome: 'asc' },
+      });
+
+      return materiais
+        .map((m) => {
+          const minima = Number(m.quantidadeMinima ?? 0);
+          const conferido = m.itensListaCompra.reduce(
+            (acc, i) => acc + Number(i.quantidade),
+            0,
+          );
+          const estoqueAtual = minima + conferido;
+          return {
+            id: m.id,
+            nome: m.nome,
+            unidadeNome: m.unidade?.nome ?? 'un.',
+            fornecedorId: m.revendedorId ?? null,
+            fornecedorNome: m.revendedor?.nome ?? null,
+            custoUnitario:
+              m.custoUnitario != null ? Number(m.custoUnitario) : null,
+            quantidadeMinima: minima,
+            estoqueAtual,
+            quantidadeSugerida: Math.max(1, minima - estoqueAtual || 1),
+          };
+        })
+        .filter(
+          (item) =>
+            item.quantidadeMinima > 0 &&
+            item.estoqueAtual <= item.quantidadeMinima,
+        );
+    }
+
+    if (tipo === 'EPI') {
+      const [epis, conferidos, emUso] = await Promise.all([
+        this.prisma.epi.findMany({
+          where: { ativo: true, quantidadeMinima: { not: null } },
+          include: {
+            unidadeMedida: { select: { nome: true } },
+            revendedor: { select: { id: true, nome: true } },
+          },
+          orderBy: { nome: 'asc' },
+        }),
+        this.prisma.listaCompraItem.groupBy({
+          by: ['epiId'],
+          where: { epiId: { not: null }, status: 'CONFERIDO' },
+          _sum: { quantidade: true },
+        }),
+        this.prisma.entregaEpi.groupBy({
+          by: ['epiId'],
+          where: { status: 'EM_USO' },
+          _sum: { quantidade: true },
+        }),
+      ]);
+
+      const confMap = new Map<number, number>();
+      for (const c of conferidos) {
+        if (c.epiId != null) {
+          confMap.set(c.epiId, Number(c._sum.quantidade ?? 0));
+        }
+      }
+      const usoMap = new Map(
+        emUso.map((u) => [u.epiId, Number(u._sum.quantidade ?? 0)]),
+      );
+
+      return epis
+        .map((e) => {
+          const minima = Number(e.quantidadeMinima ?? 0);
+          const estoqueAtual =
+            minima + (confMap.get(e.id) ?? 0) - (usoMap.get(e.id) ?? 0);
+          return {
+            id: e.id,
+            nome: e.nome,
+            unidadeNome: e.unidadeMedida?.nome ?? 'un.',
+            fornecedorId: e.revendedorId ?? null,
+            fornecedorNome: e.revendedor?.nome ?? null,
+            custoUnitario:
+              e.custoUnitario != null ? Number(e.custoUnitario) : null,
+            quantidadeMinima: minima,
+            estoqueAtual,
+            quantidadeSugerida: Math.max(1, minima - estoqueAtual || 1),
+          };
+        })
+        .filter(
+          (item) =>
+            item.quantidadeMinima > 0 &&
+            item.estoqueAtual <= item.quantidadeMinima,
+        );
+    }
+
+    if (tipo === 'EQUIPAMENTO') {
+      const [equipamentos, retiradas] = await Promise.all([
+        this.prisma.equipamento.findMany({
+          where: { ativo: true, quantidadeMinima: { not: null } },
+          include: {
+            unidadeMedida: { select: { nome: true } },
+            revendedor: { select: { id: true, nome: true } },
+          },
+          orderBy: { id: 'asc' },
+        }),
+        this.prisma.retiradaEquipamento.findMany({
+          where: { status: 'EM_USO' },
+          select: { equipamentoId: true },
+        }),
+      ]);
+
+      const emUsoIds = new Set(retiradas.map((r) => r.equipamentoId));
+      const grupos = new Map<
+        string,
+        {
+          id: number;
+          nome: string;
+          unidadeNome: string;
+          fornecedorId: number | null;
+          fornecedorNome: string | null;
+          custoUnitario: number | null;
+          quantidadeMinima: number;
+          disponiveis: number;
+        }
+      >();
+
+      for (const eq of equipamentos) {
+        const key = eq.modelo ? normalize(eq.modelo) : `id-${eq.id}`;
+        const prev = grupos.get(key);
+        const disp = emUsoIds.has(eq.id) ? 0 : 1;
+        if (!prev) {
+          grupos.set(key, {
+            id: eq.id,
+            nome: eq.descricao,
+            unidadeNome: eq.unidadeMedida?.nome ?? 'un.',
+            fornecedorId: eq.revendedorId ?? null,
+            fornecedorNome: eq.revendedor?.nome ?? null,
+            custoUnitario:
+              eq.custoUnitario != null ? Number(eq.custoUnitario) : null,
+            quantidadeMinima: Number(eq.quantidadeMinima ?? 0),
+            disponiveis: disp,
+          });
+        } else {
+          prev.disponiveis += disp;
+        }
+      }
+
+      return Array.from(grupos.values())
+        .filter(
+          (g) => g.quantidadeMinima > 0 && g.disponiveis <= g.quantidadeMinima,
+        )
+        .map((g) => ({
+          id: g.id,
+          nome: g.nome,
+          unidadeNome: g.unidadeNome,
+          fornecedorId: g.fornecedorId,
+          fornecedorNome: g.fornecedorNome,
+          custoUnitario: g.custoUnitario,
+          quantidadeMinima: g.quantidadeMinima,
+          estoqueAtual: g.disponiveis,
+          quantidadeSugerida: Math.max(
+            1,
+            g.quantidadeMinima - g.disponiveis || 1,
+          ),
+        }));
+    }
+
+    return [];
+  }
+
   private parseDataCompra(valor: string | null | undefined): Date | null {
     if (!valor) return null;
     const data = new Date(valor);

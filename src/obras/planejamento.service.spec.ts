@@ -367,7 +367,11 @@ describe('PlanejamentoService', () => {
           placa: 'ABC-1234',
           modelo: null,
           manutencoes: [
-            { data: '2026-11-10T00:00:00.000Z', dataSaida: null, status: 'EM_ANDAMENTO' },
+            {
+              data: '2026-11-10T00:00:00.000Z',
+              dataSaida: null,
+              status: 'EM_ANDAMENTO',
+            },
           ],
         },
       ]);
@@ -531,7 +535,9 @@ describe('PlanejamentoService', () => {
       const mensagem: string = mockWhatsApp.enviarMensagem.mock.calls[0][1];
       expect(mensagem).toContain('*Local:* Rua X, 100');
       expect(mensagem).toContain('*Suas Atividades Programadas:*');
-      expect(mensagem).toContain('   Descrição: Aplicar impermeabilizante · Segunda demão');
+      expect(mensagem).toContain(
+        '   Descrição: Aplicar impermeabilizante · Segunda demão',
+      );
       for (const icone of [
         '📅',
         '📦',

@@ -91,15 +91,49 @@ export const atualizarAtividadeObraSchema = z
     { message: 'Ao menos um campo além de updatedAt deve ser fornecido' },
   );
 
+const aditivoMaterialSchema = z.object({
+  materialId: z.number().int().positive(),
+  quantidade: z.number().positive(),
+  custoUnitario: z.number().nonnegative().optional(),
+});
+
+const aditivoEpiSchema = z.object({
+  epiId: z.number().int().positive(),
+  quantidade: z.number().positive(),
+  custoUnitario: z.number().nonnegative().optional(),
+});
+
 export const itemAditivoSchema = z.object({
-  acrescimo: z.enum(['novaEtapa', 'novaAtividade', 'cancelarAtividade']),
+  acrescimo: z.enum([
+    'novaEtapa',
+    'novaAtividade',
+    'cancelarAtividade',
+    'novoMaterial',
+    'novoEpi',
+  ]),
   nome: z.string().optional(),
   etapaId: z.number().int().positive().optional(),
   obraAtividadeId: z.string().optional(),
-  tipo: z.enum(['SERVICO', 'MATERIAL', 'EQUIPAMENTO']).optional(),
+  tipo: z.enum(['SERVICO', 'MATERIAL', 'EQUIPAMENTO', 'EPI']).optional(),
+  materialId: z.number().int().positive().optional(),
+  epiId: z.number().int().positive().optional(),
+  unidadeId: z.number().int().positive().optional(),
   quantidade: z.number().positive().optional(),
   valorUnitario: z.number().nonnegative().optional(),
   valorTotal: z.number().nonnegative().optional(),
+  // Campos estruturados para novaAtividade (espelhando 2. Cobertura)
+  subServicoId: z.number().int().positive().optional(),
+  verboId: z.number().int().positive().optional(),
+  objetoId: z.number().int().positive().optional(),
+  localId: z.number().int().positive().nullable().optional(),
+  caracteristicaId: z.number().int().positive().nullable().optional(),
+  areaM2: z.number().positive().nullable().optional(),
+  areaUnidade: z.enum(['m', 'm2', 'm3', 'un']).nullable().optional(),
+  moValorHora: z.number().nonnegative().nullable().optional(),
+  moPessoas: z.number().int().min(1).nullable().optional(),
+  moHoras: z.number().nonnegative().nullable().optional(),
+  materiais: z.array(aditivoMaterialSchema).optional(),
+  epis: z.array(aditivoEpiSchema).optional(),
 });
 
 export const criarAditivoSchema = z.object({

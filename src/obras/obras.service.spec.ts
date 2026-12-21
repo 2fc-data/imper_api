@@ -5,7 +5,8 @@ const mockTx = {
   obraEtapa: { create: vi.fn() },
   obraAtividade: { create: vi.fn(), update: vi.fn() },
   obraAtividadeMaterial: { create: vi.fn(), deleteMany: vi.fn() },
-  aditivoObra: { update: vi.fn() },
+  aditivoObra: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  aditivoObraItem: { createMany: vi.fn() },
 };
 
 const mockPrisma = {
@@ -30,6 +31,12 @@ const mockPrisma = {
     create: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
+  },
+  material: {
+    findMany: vi.fn(),
+  },
+  epi: {
+    findMany: vi.fn(),
   },
   notificacao: {
     createMany: vi.fn(),
@@ -151,25 +158,63 @@ describe('ObrasService', () => {
   });
 
   describe('aditivos', () => {
-    it('cria aditivo no status PENDENTE', async () => {
+    it('cria aditivo no status PENDENTE persistindo itens', async () => {
       mockPrisma.obra.findUnique.mockResolvedValue({
         id: 1,
         status: 'EM_EXECUCAO',
       });
-      mockPrisma.aditivoObra.create.mockResolvedValue({
+      mockPrisma.material.findMany.mockResolvedValue([
+        { id: 7, nome: 'Tinta', unidadeId: 1 },
+      ]);
+      mockTx.aditivoObra.create.mockResolvedValue({
         id: 1,
         obraId: 1,
         descricao: 'Teste',
         valor: 500,
         status: 'PENDENTE',
       });
+      mockTx.aditivoObraItem.createMany.mockResolvedValue({ count: 1 });
+      mockTx.aditivoObra.findUnique.mockResolvedValue({
+        id: 1,
+        obraId: 1,
+        descricao: 'Teste',
+        valor: 500,
+        status: 'PENDENTE',
+        itens: [],
+      });
 
       const result = await service.criarAditivo(1, {
         descricao: 'Teste',
         valor: 500,
-        itens: [{ acrescimo: 'novaEtapa' }],
+        itens: [
+          {
+            acrescimo: 'novoMaterial',
+            tipo: 'MATERIAL',
+            materialId: 7,
+            quantidade: 2,
+            valorUnitario: 100,
+          },
+        ],
       });
       expect(result.aditivo.status).toBe('PENDENTE');
+      expect(mockTx.aditivoObraItem.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.arrayContaining([
+            expect.objectContaining({
+              materialId: 7,
+              tipo: 'MATERIAL',
+              quantidade: 2,
+              valorTotal: 200,
+            }),
+          ]),
+        }),
+      );
+      // valor do aditivo = soma dos itens
+      expect(mockTx.aditivoObra.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ valor: 200, status: 'PENDENTE' }),
+        }),
+      );
     });
 
     it('aprova aditivo e incrementa valor contratado da Obra', async () => {

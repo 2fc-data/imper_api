@@ -18,13 +18,17 @@ import {
   type PagamentoAprovacaoInput,
 } from '../schemas/orcamentos.js';
 import {
+  type AprovarAditivoPortalInput,
   type AtualizarPerfilInput,
   type AvaliarAtividadePortalInput,
   type AvaliarColaboradorPortalInput,
+  aprovarAditivoPortalSchema,
   atualizarPerfilSchema,
   avaliarAtividadePortalSchema,
   avaliarColaboradorPortalSchema,
+  type RecusarAditivoPortalInput,
   type RecusarOrcamentoPortalInput,
+  recusarAditivoPortalSchema,
   recusarOrcamentoPortalSchema,
   type SolicitarRevisaoPortalInput,
   solicitarRevisaoPortalSchema,
@@ -111,6 +115,34 @@ export class PortalController {
     return this.portal.detalharObra(
       user.id,
       this.parseId(id, 'Obra não encontrada'),
+    );
+  }
+
+  @Post('aditivos/:id/aprovar')
+  aprovarAditivoPortal(
+    @CurrentUser() user: UsuarioReq,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(aprovarAditivoPortalSchema))
+    body: AprovarAditivoPortalInput,
+  ) {
+    return this.portal.aprovarAditivoPortal(
+      user.id,
+      this.parseId(id, 'Aditivo não encontrado'),
+      body,
+    );
+  }
+
+  @Post('aditivos/:id/recusar')
+  recusarAditivoPortal(
+    @CurrentUser() user: UsuarioReq,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(recusarAditivoPortalSchema))
+    body: RecusarAditivoPortalInput,
+  ) {
+    return this.portal.recusarAditivoPortal(
+      user.id,
+      this.parseId(id, 'Aditivo não encontrado'),
+      body?.motivo,
     );
   }
 

@@ -31,9 +31,9 @@ const mockPrisma = {
     updateMany: vi.fn(),
     deleteMany: vi.fn(),
   },
-  material: { findFirst: vi.fn() },
-  epi: { findFirst: vi.fn() },
-  equipamento: { findFirst: vi.fn() },
+  material: { findFirst: vi.fn(), findMany: vi.fn() },
+  epi: { findFirst: vi.fn(), findMany: vi.fn() },
+  equipamento: { findFirst: vi.fn(), findMany: vi.fn() },
   revendedor: { findMany: vi.fn() },
   notificacao: { create: vi.fn() },
 };
@@ -878,6 +878,44 @@ describe('transições', () => {
 
     const r = await servico().aprovar(5, 9, true);
     expect(r.status).toBe('APROVADA');
+  });
+
+  it('listarPreListaEstoqueMinimo: retorna materiais ativos com estoqueAtual <= quantidadeMinima', async () => {
+    mockPrisma.material.findMany.mockResolvedValueOnce([
+      {
+        id: 10,
+        nome: 'ALSAN',
+        quantidadeMinima: 6,
+        fornecedorId: 2,
+        custoUnitario: 80,
+        unidade: { nome: 'BD 18L' },
+        fornecedor: { id: 2, nome: 'Mercantil' },
+        saldo: null,
+        itensListaCompra: [],
+      },
+      {
+        id: 11,
+        nome: 'PRIMER OK',
+        quantidadeMinima: 5,
+        fornecedorId: null,
+        custoUnitario: 30,
+        unidade: { nome: 'UN' },
+        fornecedor: null,
+        saldo: null,
+        itensListaCompra: [{ quantidade: 4 }],
+      },
+    ]);
+
+    const res = await servico().listarPreListaEstoqueMinimo('MATERIAL');
+    expect(res).toHaveLength(1);
+    expect(res[0]).toMatchObject({
+      id: 10,
+      nome: 'ALSAN',
+      quantidadeMinima: 6,
+      estoqueAtual: 6,
+      quantidadeSugerida: 1,
+      custoUnitario: 80,
+    });
   });
 });
 

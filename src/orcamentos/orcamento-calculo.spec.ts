@@ -182,9 +182,9 @@ describe('linhaValorTotal com descontos por bloco', () => {
   });
 
   it('MO intacta; blocos descontados separadamente', () => {
-    expect(
-      linhaValorTotal(mo, mats, epis, { materiais: 10, epis: 20 }),
-    ).toBe(round2(20 + 113.4 + 20));
+    expect(linhaValorTotal(mo, mats, epis, { materiais: 10, epis: 20 })).toBe(
+      round2(20 + 113.4 + 20),
+    );
   });
 
   it('desconto só em materiais', () => {

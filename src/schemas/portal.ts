@@ -77,3 +77,23 @@ export const solicitarRevisaoPortalSchema = z.object({
 export type SolicitarRevisaoPortalInput = z.infer<
   typeof solicitarRevisaoPortalSchema
 >;
+
+export const aprovarAditivoPortalSchema = z.object({
+  motivo: z.string().trim().max(500).optional(),
+});
+
+export type AprovarAditivoPortalInput = z.infer<
+  typeof aprovarAditivoPortalSchema
+>;
+
+export const recusarAditivoPortalSchema = z.object({
+  motivo: z
+    .string()
+    .trim()
+    .min(5, 'Motivo deve ter pelo menos 5 caracteres')
+    .max(1000, 'Motivo deve ter no máximo 1000 caracteres'),
+});
+
+export type RecusarAditivoPortalInput = z.infer<
+  typeof recusarAditivoPortalSchema
+>;

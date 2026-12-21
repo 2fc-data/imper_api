@@ -567,12 +567,17 @@ export class PlanejamentoService {
     atividades: SalvarPlanejamentoInput['atividades'],
   ) {
     const alocacoes = atividades.filter(
-      (atividade) => atividade.veiculoId && atividade.dataPrevisao,
+      (
+        atividade,
+      ): atividade is typeof atividade & {
+        veiculoId: number;
+        dataPrevisao: string;
+      } => Boolean(atividade.veiculoId && atividade.dataPrevisao),
     );
     if (alocacoes.length === 0) return;
 
     const veiculoIds = Array.from(
-      new Set(alocacoes.map((atividade) => atividade.veiculoId!)),
+      new Set(alocacoes.map((atividade) => atividade.veiculoId)),
     );
     const veiculos = await this.prisma.veiculo.findMany({
       where: { id: { in: veiculoIds } },
@@ -590,7 +595,7 @@ export class PlanejamentoService {
       const veiculo = veiculos.find((v) => v.id === alocacao.veiculoId);
       if (!veiculo) continue;
 
-      const alvo = diaISO(alocacao.dataPrevisao!);
+      const alvo = diaISO(alocacao.dataPrevisao);
       if (!alvo) continue;
 
       const emManutencao = veiculo.manutencoes.some((manutencao) => {
@@ -715,7 +720,8 @@ export class PlanejamentoService {
         .map((t, idx) => {
           const linhas = [`*${idx + 1}. ${t.etapa}*`];
           if (t.descricao) linhas.push(`   Descrição: ${t.descricao}`);
-          if (t.dataPrevisao) linhas.push(`   Data prevista: ${t.dataPrevisao}`);
+          if (t.dataPrevisao)
+            linhas.push(`   Data prevista: ${t.dataPrevisao}`);
           if (t.materiais.length) {
             linhas.push(`   Materiais: ${t.materiais.join(', ')}`);
           }

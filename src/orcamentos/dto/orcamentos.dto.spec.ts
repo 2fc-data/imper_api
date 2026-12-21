@@ -372,8 +372,6 @@ describe('criarOrcamentoSchema — desconto % por bloco', () => {
   });
 
   it('campos ausentes são aceitos (opt-in)', () => {
-    expect(
-      criarOrcamentoSchema.safeParse(base).success,
-    ).toBe(true);
+    expect(criarOrcamentoSchema.safeParse(base).success).toBe(true);
   });
 });

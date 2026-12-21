@@ -417,21 +417,29 @@ model AditivoObra {
 }
 
 model AditivoObraItem {
-  id            Int             @id @default(autoincrement())
-  aditivoId     Int
-  servicoItemId Int?
-  nome          String          @db.VarChar(150)
-  tipo          TipoItemServico
-  quantidade    Decimal         @db.Decimal(12, 3)
-  valorUnitario Decimal         @db.Decimal(12, 2)
-  valorTotal    Decimal         @db.Decimal(12, 2)
-  unidadeId     Int
-  aditivo       AditivoObra     @relation(fields: [aditivoId], references: [id], onDelete: Cascade)
+  id              Int             @id @default(autoincrement())
+  aditivoId       Int
+  servicoItemId   Int?
+  materialId      Int?
+  epiId           Int?
+  obraAtividadeId String?         @db.VarChar(64)
+  nome            String          @db.VarChar(150)
+  tipo            TipoItemServico
+  quantidade      Decimal         @db.Decimal(12, 3)
+  valorUnitario   Decimal         @db.Decimal(12, 2)
+  valorTotal      Decimal         @db.Decimal(12, 2)
+  unidadeId       Int?
+  detalhesJson    Json?
+  aditivo         AditivoObra     @relation(fields: [aditivoId], references: [id], onDelete: Cascade)
   servicoItem   ServicoItem?    @relation(fields: [servicoItemId], references: [id])
-  unidade       UnidadeMedida   @relation(fields: [unidadeId], references: [id])
+  material      Material?       @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  epi           Epi?            @relation(fields: [epiId], references: [id], onDelete: SetNull)
+  unidade       UnidadeMedida?  @relation(fields: [unidadeId], references: [id])
 
   @@index([aditivoId], map: "aditivo_obra_itens_aditivoId_fkey")
   @@index([servicoItemId], map: "aditivo_obra_itens_servicoItemId_fkey")
+  @@index([materialId], map: "aditivo_obra_itens_materialId_fkey")
+  @@index([epiId], map: "aditivo_obra_itens_epiId_fkey")
   @@index([unidadeId], map: "aditivo_obra_itens_unidadeId_fkey")
   @@map("aditivo_obra_itens")
 }
@@ -542,6 +550,7 @@ model Material {
   itensServico       ServicoItem[]
   orcamentoMateriais OrcamentoAtividadeMaterial[]
   obrasMateriais     ObraAtividadeMaterial[]
+  aditivoObraItens   AditivoObraItem[]
 
   @@index([nome])
   @@index([fabricanteId])
@@ -957,6 +966,7 @@ model Epi {
   separacaoItens      SeparacaoItem[]
   orcamentoAtividades OrcamentoAtividadeEpi[]
   itensListaCompra    ListaCompraItem[]
+  aditivoObraItens    AditivoObraItem[]
   categoria           Categoria?              @relation(fields: [categoriaId], references: [id])
   cor                 Cor?                    @relation(fields: [corId], references: [id])
   revendedor          Revendedor?             @relation(fields: [revendedorId], references: [id])
@@ -1848,6 +1858,7 @@ enum TipoItemServico {
   SERVICO
   MATERIAL
   EQUIPAMENTO
+  EPI
 }
 
 enum StatusNotificacao {

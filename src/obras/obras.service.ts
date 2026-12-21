@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
-import { StatusObra } from '@prisma/client';
+import { Prisma, StatusObra } from '@prisma/client';
 import { decorarAtividades, janelaEtapa } from '../lib/cronograma.js';
 import { AppError } from '../lib/errors.js';
 import { notificarUsuarios } from '../lib/notificacao.js';
@@ -126,7 +125,20 @@ export class ObrasService {
         },
         aditivos: {
           orderBy: { createdAt: 'desc' },
-          include: { itens: { include: { servicoItem: true, unidade: true } } },
+          include: {
+            itens: {
+              include: {
+                servicoItem: true,
+                unidade: true,
+                material: {
+                  select: { id: true, nome: true, unidadeId: true },
+                },
+                epi: {
+                  select: { id: true, nome: true, unidadeMedidaId: true },
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -467,22 +479,237 @@ export class ObrasService {
       );
     }
 
-    const aditivo = await this.prisma.aditivoObra.create({
-      data: {
-        obraId,
-        descricao: dto.descricao,
-        valor: dto.valor,
-        status: 'PENDENTE',
-      },
-    });
+    const itens = dto.itens ?? [];
+    const itensData = await this.prepararItensAditivo(itens);
+    const somaItens = itensData.reduce(
+      (total, item) => total + Number(item.valorTotal),
+      0,
+    );
+    // Valor do aditivo = soma dos itens; sem itens precificados, cai no dto.valor
+    const valor = somaItens > 0 ? somaItens : (dto.valor ?? 0);
 
-    return { aditivo };
+    return this.prisma.$transaction(async (tx) => {
+      const aditivo = await tx.aditivoObra.create({
+        data: {
+          obraId,
+          descricao: dto.descricao,
+          valor,
+          status: 'PENDENTE',
+        },
+      });
+
+      if (itensData.length > 0) {
+        await tx.aditivoObraItem.createMany({
+          data: itensData.map((item) => ({ ...item, aditivoId: aditivo.id })),
+        });
+      }
+
+      const completo = await tx.aditivoObra.findUnique({
+        where: { id: aditivo.id },
+        include: {
+          itens: {
+            include: {
+              servicoItem: true,
+              unidade: true,
+              material: { select: { id: true, nome: true, unidadeId: true } },
+              epi: { select: { id: true, nome: true, unidadeMedidaId: true } },
+            },
+          },
+        },
+      });
+
+      return { aditivo: completo ?? aditivo };
+    });
+  }
+
+  /** Resolve tipo, unidade e nome dos itens de aditivo a partir do catálogo. */
+  private async prepararItensAditivo(itens: CriarAditivoInput['itens']) {
+    const lista = itens ?? [];
+    const materialIds = [
+      ...new Set([
+        ...lista.map((i) => i.materialId).filter((id): id is number => !!id),
+        ...lista.flatMap((i) => (i.materiais ?? []).map((m) => m.materialId)),
+      ]),
+    ];
+    const epiIds = [
+      ...new Set([
+        ...lista.map((i) => i.epiId).filter((id): id is number => !!id),
+        ...lista.flatMap((i) => (i.epis ?? []).map((e) => e.epiId)),
+      ]),
+    ];
+
+    const [materiais, epis] = await Promise.all([
+      materialIds.length > 0
+        ? this.prisma.material.findMany({
+            where: { id: { in: materialIds } },
+            select: {
+              id: true,
+              nome: true,
+              unidadeId: true,
+              custoUnitario: true,
+            },
+          })
+        : Promise.resolve([]),
+      epiIds.length > 0
+        ? this.prisma.epi.findMany({
+            where: { id: { in: epiIds } },
+            select: {
+              id: true,
+              nome: true,
+              unidadeMedidaId: true,
+              custoUnitario: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const unidadePorMaterial = new Map(
+      materiais.map((m) => [m.id, m.unidadeId]),
+    );
+    const unidadePorEpi = new Map(epis.map((e) => [e.id, e.unidadeMedidaId]));
+    const nomePorMaterial = new Map(materiais.map((m) => [m.id, m.nome]));
+    const nomePorEpi = new Map(epis.map((e) => [e.id, e.nome]));
+    const custoPorMaterial = new Map(
+      materiais.map((m) => [m.id, Number(m.custoUnitario ?? 0)]),
+    );
+    const custoPorEpi = new Map(
+      epis.map((e) => [e.id, Number(e.custoUnitario ?? 0)]),
+    );
+
+    const idsMaterialInvalidos = materialIds.filter(
+      (id) => !nomePorMaterial.has(id),
+    );
+    const idsEpiInvalidos = epiIds.filter((id) => !nomePorEpi.has(id));
+    if (idsMaterialInvalidos.length > 0 || idsEpiInvalidos.length > 0) {
+      throw new AppError(400, 'Material ou EPI informado não existe');
+    }
+
+    return lista.map((item) => {
+      const tipo =
+        item.tipo ??
+        (item.materialId ? 'MATERIAL' : item.epiId ? 'EPI' : 'SERVICO');
+      const quantidade = item.quantidade ?? 1;
+      const arred = (v: number) => Math.round(v * 100) / 100;
+
+      if (item.acrescimo === 'novaAtividade') {
+        const moValorHora = item.moValorHora ?? 0;
+        const moPessoas = item.moPessoas ?? 1;
+        const moHoras = item.moHoras ?? 0;
+        const moValorTotal = arred(moValorHora * moPessoas * moHoras);
+
+        const matsResolvidos = (item.materiais ?? []).map((m) => ({
+          materialId: m.materialId,
+          quantidade: m.quantidade,
+          custoUnitario:
+            m.custoUnitario ?? custoPorMaterial.get(m.materialId) ?? 0,
+        }));
+        const episResolvidos = (item.epis ?? []).map((e) => ({
+          epiId: e.epiId,
+          quantidade: e.quantidade,
+          custoUnitario: e.custoUnitario ?? custoPorEpi.get(e.epiId) ?? 0,
+        }));
+        const materiaisValor = arred(
+          matsResolvidos.reduce(
+            (s, m) => s + m.quantidade * m.custoUnitario,
+            0,
+          ),
+        );
+        const episValor = arred(
+          episResolvidos.reduce(
+            (s, e) => s + e.quantidade * e.custoUnitario,
+            0,
+          ),
+        );
+        const totalCalc = arred(moValorTotal + materiaisValor + episValor);
+        const valorTotal =
+          item.valorTotal != null && item.valorTotal > 0
+            ? item.valorTotal
+            : totalCalc;
+        const valorUnitario =
+          quantidade > 0 ? arred(valorTotal / quantidade) : valorTotal;
+
+        return {
+          servicoItemId: null,
+          materialId: null,
+          epiId: null,
+          obraAtividadeId: null,
+          nome: (item.nome?.trim() || 'Nova atividade do aditivo').slice(
+            0,
+            150,
+          ),
+          tipo: 'SERVICO' as const,
+          quantidade,
+          valorUnitario,
+          valorTotal,
+          unidadeId: item.unidadeId ?? null,
+          detalhesJson: {
+            etapaId: item.etapaId ?? null,
+            subServicoId: item.subServicoId ?? null,
+            verboId: item.verboId ?? null,
+            objetoId: item.objetoId ?? null,
+            localId: item.localId ?? null,
+            caracteristicaId: item.caracteristicaId ?? null,
+            areaM2: item.areaM2 ?? null,
+            areaUnidade: item.areaUnidade ?? null,
+            moValorHora,
+            moPessoas,
+            moHoras,
+            moValorTotal,
+            materiaisValor,
+            episValor,
+            materiais: matsResolvidos,
+            epis: episResolvidos,
+          } satisfies Prisma.InputJsonValue,
+        };
+      }
+
+      const valorUnitario =
+        item.valorUnitario ??
+        (item.materialId
+          ? (custoPorMaterial.get(item.materialId) ?? 0)
+          : item.epiId
+            ? (custoPorEpi.get(item.epiId) ?? 0)
+            : 0);
+      const valorTotal = item.valorTotal ?? arred(quantidade * valorUnitario);
+      const unidadeId =
+        item.unidadeId ??
+        (item.materialId
+          ? (unidadePorMaterial.get(item.materialId) ?? null)
+          : item.epiId
+            ? (unidadePorEpi.get(item.epiId) ?? null)
+            : null);
+      const nome =
+        item.nome ??
+        (item.materialId
+          ? nomePorMaterial.get(item.materialId)
+          : item.epiId
+            ? nomePorEpi.get(item.epiId)
+            : undefined) ??
+        'Item do aditivo';
+
+      return {
+        servicoItemId: null,
+        materialId: item.materialId ?? null,
+        epiId: item.epiId ?? null,
+        obraAtividadeId: item.obraAtividadeId ?? null,
+        nome: nome.slice(0, 150),
+        tipo,
+        quantidade,
+        valorUnitario,
+        valorTotal,
+        unidadeId,
+        detalhesJson: Prisma.DbNull,
+      };
+    });
   }
 
   async aprovarAditivo(aditivoId: number, userId: number) {
     const aditivo = await this.prisma.aditivoObra.findUnique({
       where: { id: aditivoId },
-      include: { obra: true },
+      include: {
+        obra: true,
+        itens: true,
+      },
     });
     if (!aditivo) throw new AppError(404, 'Aditivo não encontrado');
     if (aditivo.status !== 'PENDENTE') {
@@ -504,8 +731,177 @@ export class ObrasService {
         data: { valorContratado: { increment: aditivo.valor } },
       });
 
+      await this.aplicarItensAditivoNaObra(
+        tx,
+        aditivo.obraId,
+        aditivo.id,
+        aditivo.itens ?? [],
+      );
+
       return { aditivo: aprovado };
     });
+  }
+
+  private async aplicarItensAditivoNaObra(
+    tx: Prisma.TransactionClient,
+    obraId: number,
+    aditivoId: number,
+    itens: Array<{
+      tipo: string;
+      nome: string;
+      materialId: number | null;
+      epiId: number | null;
+      obraAtividadeId: string | null;
+      unidadeId: number | null;
+      quantidade: Prisma.Decimal;
+      valorUnitario: Prisma.Decimal;
+      valorTotal: Prisma.Decimal;
+      detalhesJson: Prisma.JsonValue | null;
+    }>,
+  ) {
+    for (const item of itens) {
+      const detalhes =
+        item.detalhesJson && typeof item.detalhesJson === 'object'
+          ? (item.detalhesJson as Record<string, unknown>)
+          : null;
+
+      if (
+        item.tipo === 'SERVICO' &&
+        detalhes &&
+        typeof detalhes.etapaId === 'number' &&
+        typeof detalhes.subServicoId === 'number' &&
+        typeof detalhes.verboId === 'number' &&
+        typeof detalhes.objetoId === 'number'
+      ) {
+        let obraEtapa = await tx.obraEtapa.findFirst({
+          where: { obraId, etapaId: detalhes.etapaId },
+        });
+        if (!obraEtapa) {
+          const etapaCat = await tx.etapa.findUnique({
+            where: { id: detalhes.etapaId },
+            select: { nome: true },
+          });
+          const ultimaEtapa = await tx.obraEtapa.findFirst({
+            where: { obraId },
+            orderBy: { ordem: 'desc' },
+            select: { ordem: true },
+          });
+          obraEtapa = await tx.obraEtapa.create({
+            data: {
+              obraId,
+              etapaId: detalhes.etapaId,
+              nome: etapaCat?.nome ?? 'Etapa Aditiva',
+              ordem: (ultimaEtapa?.ordem ?? 0) + 1,
+            },
+          });
+        }
+
+        const ultimaAtiv = await tx.obraAtividade.findFirst({
+          where: { obraEtapaId: obraEtapa.id },
+          orderBy: { ordem: 'desc' },
+          select: { ordem: true },
+        });
+
+        const subExiste = await tx.subServico.findUnique({
+          where: { id: detalhes.subServicoId },
+          select: { id: true },
+        });
+        const subServicoIdFinal =
+          subExiste?.id ??
+          (
+            await tx.subServico.findFirst({
+              where: { etapaId: detalhes.etapaId },
+              select: { id: true },
+            })
+          )?.id ??
+          (await tx.subServico.findFirst({ select: { id: true } }))?.id ??
+          detalhes.subServicoId;
+
+        const atividade = await tx.obraAtividade.create({
+          data: {
+            obraEtapaId: obraEtapa.id,
+            subServicoId: subServicoIdFinal,
+            descricao: item.nome,
+            verboId: detalhes.verboId,
+            objetoId: detalhes.objetoId,
+            localId:
+              typeof detalhes.localId === 'number' ? detalhes.localId : null,
+            caracteristicaId:
+              typeof detalhes.caracteristicaId === 'number'
+                ? detalhes.caracteristicaId
+                : null,
+            unidadeId: item.unidadeId,
+            quantidade: item.quantidade,
+            areaM2:
+              typeof detalhes.areaM2 === 'number' ? detalhes.areaM2 : null,
+            areaUnidade:
+              typeof detalhes.areaUnidade === 'string'
+                ? detalhes.areaUnidade
+                : null,
+            moValorHora:
+              typeof detalhes.moValorHora === 'number'
+                ? detalhes.moValorHora
+                : null,
+            moPessoas:
+              typeof detalhes.moPessoas === 'number'
+                ? detalhes.moPessoas
+                : null,
+            moHoras:
+              typeof detalhes.moHoras === 'number' ? detalhes.moHoras : null,
+            moValorTotal: Number(detalhes.moValorTotal ?? 0),
+            materiaisValor: Number(detalhes.materiaisValor ?? 0),
+            linhaValorTotal: Number(item.valorTotal),
+            ordem: (ultimaAtiv?.ordem ?? 0) + 1,
+            aditivoId,
+          },
+        });
+
+        const mats = Array.isArray(detalhes.materiais)
+          ? (detalhes.materiais as Array<{
+              materialId: number;
+              quantidade: number;
+              custoUnitario: number;
+            }>)
+          : [];
+        if (mats.length > 0) {
+          await tx.obraAtividadeMaterial.createMany({
+            data: mats.map((m) => ({
+              obraAtividadeId: atividade.id,
+              materialId: m.materialId,
+              quantidade: m.quantidade,
+              custoUnitario: m.custoUnitario,
+            })),
+          });
+        }
+      } else if (
+        item.tipo === 'MATERIAL' &&
+        item.materialId &&
+        item.obraAtividadeId
+      ) {
+        await tx.obraAtividadeMaterial.create({
+          data: {
+            obraAtividadeId: item.obraAtividadeId,
+            materialId: item.materialId,
+            quantidade: Number(item.quantidade),
+            custoUnitario: Number(item.valorUnitario),
+          },
+        });
+        await tx.obraAtividade.update({
+          where: { id: item.obraAtividadeId },
+          data: {
+            materiaisValor: { increment: Number(item.valorTotal) },
+            linhaValorTotal: { increment: Number(item.valorTotal) },
+          },
+        });
+      } else if (item.tipo === 'EPI' && item.obraAtividadeId) {
+        await tx.obraAtividade.update({
+          where: { id: item.obraAtividadeId },
+          data: {
+            linhaValorTotal: { increment: Number(item.valorTotal) },
+          },
+        });
+      }
+    }
   }
 
   async recusarAditivo(aditivoId: number, userId: number) {

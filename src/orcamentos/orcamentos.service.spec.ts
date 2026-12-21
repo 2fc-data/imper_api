@@ -1574,7 +1574,10 @@ describe('OrcamentosService', () => {
     });
 
     it('atualizar com o campo grava o array na transação', async () => {
-      await service.atualizar(1, { ...dtoBase(), sugestoesPagamento: sugestoes });
+      await service.atualizar(1, {
+        ...dtoBase(),
+        sugestoesPagamento: sugestoes,
+      });
       expect(mockTx.orcamento.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ sugestoesPagamento: sugestoes }),

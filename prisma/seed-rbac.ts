@@ -314,7 +314,7 @@ const PAPEL_PERMISSOES: Record<string, string[]> = {
     'registrar_km_frota',
   ],
 
-  CLIENTE: [], // sem permissões internas — usa apenas o portal
+  CLIENTE: ['aprovar_aditivo'], // aprova aditivos pelo portal
 };
 
 // ── Usuários dev e seus papéis ──────────────────────────────────────────────

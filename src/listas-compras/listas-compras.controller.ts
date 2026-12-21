@@ -83,6 +83,11 @@ export class ListasComprasController {
     );
   }
 
+  @Get('pre-lista')
+  async listarPreLista(@Query('tipo') tipo?: TipoListaCompra) {
+    return this.service.listarPreListaEstoqueMinimo(tipo ?? 'MATERIAL');
+  }
+
   @Get(':id')
   async buscar(@Param('id') id: string) {
     return this.service.buscarOuFalhar(Number(id));

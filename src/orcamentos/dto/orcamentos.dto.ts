@@ -125,7 +125,9 @@ export const sugestaoPagamentoSchema = z
 export type SugestaoPagamentoDto = z.infer<typeof sugestaoPagamentoSchema>;
 
 /** Lê a coluna JSON `sugestoesPagamento` tolerando null/lixo; [] = nenhuma. */
-export function parseSugestoesPagamento(valor: unknown): SugestaoPagamentoDto[] {
+export function parseSugestoesPagamento(
+  valor: unknown,
+): SugestaoPagamentoDto[] {
   const r = z.array(sugestaoPagamentoSchema).safeParse(valor);
   return r.success ? r.data : [];
 }
