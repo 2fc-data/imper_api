@@ -20,6 +20,7 @@ import type {
   SalvarItensListaInput,
   SalvarPagamentoListaInput,
 } from '../schemas/listas-compras.js';
+import { derivarMetodoPagamento } from './pagamento.js';
 
 export const TRAVADOS = ['ENVIADA', 'APROVADA', 'COMPRADA'] as const;
 
@@ -490,6 +491,8 @@ export class ListasComprasService {
         motivoRecusa: null,
         formaPagamento: null,
         metodoPagamento: null,
+        numeroParcelas: null,
+        dataPrimeiraParcela: null,
       },
     });
     if (r.count === 0) {
@@ -714,17 +717,35 @@ export class ListasComprasService {
         'Pagamento só em listas aprovadas (ou enviadas)',
       );
     }
+    const formaPagamento =
+      input.formaPagamento !== undefined
+        ? (input.formaPagamento as FormaPagamento | null)
+        : lista.formaPagamento;
+    const numeroParcelas =
+      input.numeroParcelas !== undefined
+        ? input.numeroParcelas
+        : lista.numeroParcelas;
+    const dataPrimeiraParcela =
+      input.dataPrimeiraParcela !== undefined
+        ? input.dataPrimeiraParcela
+          ? new Date(`${input.dataPrimeiraParcela}T00:00:00.000Z`)
+          : null
+        : lista.dataPrimeiraParcela;
+    // Método derivado no servidor (forma + parcelas + data) — sem select.
+    const metodoPagamento = formaPagamento
+      ? (derivarMetodoPagamento(
+          formaPagamento,
+          numeroParcelas,
+          dataPrimeiraParcela,
+        ) as MetodoPagamento | null)
+      : null;
     await this.prisma.listaCompra.update({
       where: { id: listaId },
       data: {
-        formaPagamento:
-          input.formaPagamento !== undefined
-            ? (input.formaPagamento as FormaPagamento | null)
-            : lista.formaPagamento,
-        metodoPagamento:
-          input.metodoPagamento !== undefined
-            ? (input.metodoPagamento as MetodoPagamento | null)
-            : lista.metodoPagamento,
+        formaPagamento,
+        metodoPagamento,
+        numeroParcelas: formaPagamento ? (numeroParcelas ?? 1) : null,
+        dataPrimeiraParcela: formaPagamento ? dataPrimeiraParcela : null,
       },
     });
     return this.buscarOuFalhar(listaId);

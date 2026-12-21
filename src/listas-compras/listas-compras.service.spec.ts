@@ -496,6 +496,8 @@ describe('transições', () => {
         motivoRecusa: null,
         formaPagamento: null,
         metodoPagamento: null,
+        numeroParcelas: null,
+        dataPrimeiraParcela: null,
       },
     });
     expect(mockPrisma.listaCompraItem.updateMany).toHaveBeenCalledWith({
@@ -876,5 +878,111 @@ describe('transições', () => {
 
     const r = await servico().aprovar(5, 9, true);
     expect(r.status).toBe('APROVADA');
+  });
+});
+
+describe('salvarPagamento (forma + parcelas + método derivado)', () => {
+  const futura = new Date(Date.now() + 30 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+
+  it('deriva PARCELADO quando há mais de 1x', async () => {
+    mockPrisma.listaCompra.findUnique.mockResolvedValue({
+      id: 5,
+      status: 'APROVADA',
+    });
+
+    await servico().salvarPagamento(5, {
+      formaPagamento: 'CARTAO_CREDITO',
+      numeroParcelas: 3,
+      dataPrimeiraParcela: futura,
+    });
+
+    expect(mockPrisma.listaCompra.update).toHaveBeenCalledWith({
+      where: { id: 5 },
+      data: {
+        formaPagamento: 'CARTAO_CREDITO',
+        metodoPagamento: 'PARCELADO',
+        numeroParcelas: 3,
+        dataPrimeiraParcela: new Date(`${futura}T00:00:00.000Z`),
+      },
+    });
+  });
+
+  it('deriva APRAZO em 1x com vencimento futuro e AVISTA em forma à vista', async () => {
+    mockPrisma.listaCompra.findUnique.mockResolvedValue({
+      id: 5,
+      status: 'APROVADA',
+    });
+
+    await servico().salvarPagamento(5, {
+      formaPagamento: 'BOLETO',
+      numeroParcelas: 1,
+      dataPrimeiraParcela: futura,
+    });
+    expect(mockPrisma.listaCompra.update).toHaveBeenLastCalledWith({
+      where: { id: 5 },
+      data: {
+        formaPagamento: 'BOLETO',
+        metodoPagamento: 'APRAZO',
+        numeroParcelas: 1,
+        dataPrimeiraParcela: new Date(`${futura}T00:00:00.000Z`),
+      },
+    });
+
+    // Forma à vista vence a regra: data futura não muda o método.
+    await servico().salvarPagamento(5, {
+      formaPagamento: 'DINHEIRO',
+      numeroParcelas: 1,
+      dataPrimeiraParcela: futura,
+    });
+    expect(mockPrisma.listaCompra.update).toHaveBeenLastCalledWith({
+      where: { id: 5 },
+      data: {
+        formaPagamento: 'DINHEIRO',
+        metodoPagamento: 'AVISTA',
+        numeroParcelas: 1,
+        dataPrimeiraParcela: new Date(`${futura}T00:00:00.000Z`),
+      },
+    });
+  });
+
+  it('limpar pagamento zera forma, método, parcelas e data', async () => {
+    mockPrisma.listaCompra.findUnique.mockResolvedValue({
+      id: 5,
+      status: 'APROVADA',
+    });
+
+    await servico().salvarPagamento(5, {
+      formaPagamento: null,
+      numeroParcelas: null,
+      dataPrimeiraParcela: null,
+    });
+
+    expect(mockPrisma.listaCompra.update).toHaveBeenCalledWith({
+      where: { id: 5 },
+      data: {
+        formaPagamento: null,
+        metodoPagamento: null,
+        numeroParcelas: null,
+        dataPrimeiraParcela: null,
+      },
+    });
+  });
+
+  it('rejeita pagamento em lista fora de APROVADA/ENVIADA', async () => {
+    mockPrisma.listaCompra.findUnique.mockResolvedValue({
+      id: 5,
+      status: 'ABERTA',
+    });
+
+    await expect(
+      servico().salvarPagamento(5, {
+        formaPagamento: 'PIX',
+        numeroParcelas: 1,
+        dataPrimeiraParcela: futura,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(mockPrisma.listaCompra.update).not.toHaveBeenCalled();
   });
 });

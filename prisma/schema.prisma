@@ -995,6 +995,8 @@ model ListaCompra {
   tipoDespesaId          Int?
   formaPagamento         FormaPagamento?
   metodoPagamento        MetodoPagamento?
+  numeroParcelas         Int?
+  dataPrimeiraParcela    DateTime?
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
 
