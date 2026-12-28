@@ -26,6 +26,7 @@ import { PortalModule } from './portal/portal.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PublicoModule } from './publico/publico.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
+import { RetiradasKitModule } from './retiradas-kit/retiradas-kit.module.js';
 import { SeparacaoModule } from './separacao/separacao.module.js';
 import { ServicosAdminModule } from './servicos-admin/servicos-admin.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
@@ -56,6 +57,7 @@ import { WhatsAppService } from './whatsapp/whatsapp.service.js';
     PortalModule,
     PublicoModule,
     RbacModule,
+    RetiradasKitModule,
     UsuariosModule,
     DisponibilidadeModule,
     ExecucaoModule,
