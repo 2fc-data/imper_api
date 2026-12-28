@@ -82,6 +82,7 @@ describe('RetiradasKitService', () => {
       id: 12,
       descricao: 'Martelete',
       ativo: true,
+      podeComporKit: true,
     });
     mockTx.retiradaEquipamento.findFirst.mockResolvedValue({
       id: 99,
@@ -93,6 +94,28 @@ describe('RetiradasKitService', () => {
         colaboradorId: 7,
         registradoPorId: 1,
         itens: [{ tipo: 'EQUIPAMENTO', equipamentoId: 12 }],
+      }),
+    ).rejects.toThrow(AppError);
+  });
+
+  it('bloqueia retirada para kit de equipamento com podeComporKit=false', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 7,
+      nome: 'João',
+      ativo: true,
+    });
+    mockTx.equipamento.findUnique.mockResolvedValue({
+      id: 15,
+      descricao: 'Furadeira Elétrica',
+      ativo: true,
+      podeComporKit: false,
+    });
+
+    await expect(
+      service.registrar({
+        colaboradorId: 7,
+        registradoPorId: 1,
+        itens: [{ tipo: 'EQUIPAMENTO', equipamentoId: 15 }],
       }),
     ).rejects.toThrow(AppError);
   });

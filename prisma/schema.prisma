@@ -839,6 +839,7 @@ model Equipamento {
   dataGarantia        DateTime?
   observacoes         String?               @db.VarChar(1000)
   ativo               Boolean               @default(true)
+  podeComporKit       Boolean               @default(false)
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
   unidadeMedidaId     Int?

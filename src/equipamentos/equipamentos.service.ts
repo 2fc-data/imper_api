@@ -97,6 +97,7 @@ export class EquipamentosService {
     q?: string;
     statusId?: number;
     categoriaId?: number;
+    podeComporKit?: boolean;
   }) {
     const where: Record<string, unknown> = { ativo: true };
     if (params?.q) {
@@ -107,6 +108,9 @@ export class EquipamentosService {
     }
     if (params?.statusId) where.statusId = params.statusId;
     if (params?.categoriaId) where.categoriaId = params.categoriaId;
+    if (params?.podeComporKit !== undefined) {
+      where.podeComporKit = params.podeComporKit;
+    }
 
     const itens = await this.prisma.equipamento.findMany({
       where,

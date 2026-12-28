@@ -53,11 +53,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "multer": "^2.5.0",
-<<<<<<< HEAD
     "nodemailer": "^11.4.1",
-=======
-    "nodemailer": "^10.6.11",
->>>>>>> 4710932bb83aed7508eb6ee2b2ba298959e63597
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.2.2",

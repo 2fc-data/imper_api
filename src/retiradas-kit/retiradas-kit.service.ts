@@ -305,7 +305,12 @@ export class RetiradasKitService {
 
           const equip = await tx.equipamento.findUnique({
             where: { id: item.equipamentoId },
-            select: { id: true, descricao: true, ativo: true },
+            select: {
+              id: true,
+              descricao: true,
+              ativo: true,
+              podeComporKit: true,
+            },
           });
           if (!equip) {
             throw new NotFoundException(
@@ -316,6 +321,12 @@ export class RetiradasKitService {
             throw new AppError(
               409,
               `Equipamento "${equip.descricao}" está inativo`,
+            );
+          }
+          if (!equip.podeComporKit) {
+            throw new AppError(
+              409,
+              `Equipamento "${equip.descricao}" não está habilitado para compor kit de colaborador`,
             );
           }
 

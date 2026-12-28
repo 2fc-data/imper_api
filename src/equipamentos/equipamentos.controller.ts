@@ -27,11 +27,18 @@ export class EquipamentosController {
     @Query('q') q?: string,
     @Query('statusId') statusId?: string,
     @Query('categoriaId') categoriaId?: string,
+    @Query('podeComporKit') podeComporKit?: string,
   ) {
     return this.equipamentosService.listar({
       q,
       statusId: statusId ? Number(statusId) : undefined,
       categoriaId: categoriaId ? Number(categoriaId) : undefined,
+      podeComporKit:
+        podeComporKit === 'true'
+          ? true
+          : podeComporKit === 'false'
+            ? false
+            : undefined,
     });
   }
 
