@@ -81,7 +81,8 @@
   },
   "overrides": {
     "deepmerge-ts": "^8.0.0",
-    "minimatch": "11.0.10",
+    "minimatch": "^11.0.31",
+    "effect": "^3.22.6",
     "brace-expansion": "5.0.13",
     "fast-uri": "3.1.9",
     "vite": "8.3.8",
