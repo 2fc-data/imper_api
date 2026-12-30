@@ -591,6 +591,42 @@ export class ObrasService {
       const quantidade = item.quantidade ?? 1;
       const arred = (v: number) => Math.round(v * 100) / 100;
 
+      if (item.acrescimo === 'prestadorTerceirizado') {
+        const dias = item.quantidadeDias ?? quantidade;
+        const diaria = item.valorDiaria ?? item.valorUnitario ?? 0;
+        const valorTotal =
+          item.valorTotal != null && item.valorTotal > 0
+            ? arred(item.valorTotal)
+            : arred(dias * diaria);
+        const nomeBase =
+          item.nome?.trim() ||
+          (item.prestadorNome?.trim()
+            ? `Locação / Serviço — ${item.prestadorNome.trim()}`
+            : 'Serviço / Locação Terceirizada');
+
+        return {
+          servicoItemId: null,
+          materialId: null,
+          epiId: null,
+          obraAtividadeId: null,
+          nome: nomeBase.slice(0, 150),
+          tipo: 'EQUIPAMENTO' as const,
+          quantidade: dias,
+          valorUnitario: arred(diaria),
+          valorTotal,
+          unidadeId: item.unidadeId ?? null,
+          detalhesJson: {
+            prestadorNome: item.prestadorNome?.trim() ?? null,
+            prestadorFone: item.prestadorFone?.trim() || null,
+            prestadorCep: item.prestadorCep?.trim() || null,
+            dataLocacao: item.dataLocacao ?? null,
+            dataDevolucao: item.dataDevolucao ?? null,
+            quantidadeDias: dias,
+            valorDiaria: arred(diaria),
+          } satisfies Prisma.InputJsonValue,
+        };
+      }
+
       if (item.acrescimo === 'novaAtividade') {
         const moValorHora = item.moValorHora ?? 0;
         const moPessoas = item.moPessoas ?? 1;
