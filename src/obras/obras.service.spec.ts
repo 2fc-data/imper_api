@@ -217,6 +217,72 @@ describe('ObrasService', () => {
       );
     });
 
+    it('cria aditivo com prestador terceirizado/locação calculando dias x diária e detalhesJson', async () => {
+      mockPrisma.obra.findUnique.mockResolvedValue({ id: 10, status: 'PLANEJADA' });
+      mockTx.aditivoObra.create.mockResolvedValue({
+        id: 2,
+        obraId: 10,
+        descricao: 'Locação de andaime',
+        valor: 750,
+        status: 'PENDENTE',
+      });
+      mockTx.aditivoObraItem.createMany.mockResolvedValue({ count: 1 });
+      mockTx.aditivoObra.findUnique.mockResolvedValue({
+        id: 2,
+        obraId: 10,
+        descricao: 'Locação de andaime',
+        valor: 750,
+        status: 'PENDENTE',
+        itens: [],
+      });
+
+      await service.criarAditivo(10, {
+        descricao: 'Locação de andaime',
+        valor: 0,
+        itens: [
+          {
+            acrescimo: 'prestadorTerceirizado',
+            nome: 'Andaime Tubular',
+            prestadorNome: 'Locadora Alfa Ltda',
+            prestadorFone: '(35) 99999-0000',
+            prestadorCep: '37701-000',
+            dataLocacao: '2026-12-30',
+            dataDevolucao: '2027-01-04',
+            quantidadeDias: 5,
+            valorDiaria: 150,
+          },
+        ],
+      });
+
+      expect(mockTx.aditivoObraItem.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.arrayContaining([
+            expect.objectContaining({
+              tipo: 'EQUIPAMENTO',
+              nome: 'Andaime Tubular',
+              quantidade: 5,
+              valorUnitario: 150,
+              valorTotal: 750,
+              detalhesJson: expect.objectContaining({
+                prestadorNome: 'Locadora Alfa Ltda',
+                prestadorFone: '(35) 99999-0000',
+                prestadorCep: '37701-000',
+                dataLocacao: '2026-12-30',
+                dataDevolucao: '2027-01-04',
+                quantidadeDias: 5,
+                valorDiaria: 150,
+              }),
+            }),
+          ]),
+        }),
+      );
+      expect(mockTx.aditivoObra.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ valor: 750, status: 'PENDENTE' }),
+        }),
+      );
+    });
+
     it('aprova aditivo e incrementa valor contratado da Obra', async () => {
       mockPrisma.aditivoObra.findUnique.mockResolvedValue({
         id: 1,

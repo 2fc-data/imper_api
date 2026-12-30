@@ -110,6 +110,7 @@ export const itemAditivoSchema = z.object({
     'cancelarAtividade',
     'novoMaterial',
     'novoEpi',
+    'prestadorTerceirizado',
   ]),
   nome: z.string().optional(),
   etapaId: z.number().int().positive().optional(),
@@ -134,6 +135,14 @@ export const itemAditivoSchema = z.object({
   moHoras: z.number().nonnegative().nullable().optional(),
   materiais: z.array(aditivoMaterialSchema).optional(),
   epis: z.array(aditivoEpiSchema).optional(),
+  // Campos estruturados para prestadorTerceirizado (ex.: locadora de equipamentos)
+  prestadorNome: z.string().trim().min(1).max(150).optional(),
+  prestadorFone: z.string().trim().max(40).nullable().optional(),
+  prestadorCep: z.string().trim().max(20).nullable().optional(),
+  dataLocacao: z.string().trim().nullable().optional(),
+  dataDevolucao: z.string().trim().nullable().optional(),
+  quantidadeDias: z.number().int().positive().optional(),
+  valorDiaria: z.number().nonnegative().optional(),
 });
 
 export const criarAditivoSchema = z.object({
