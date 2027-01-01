@@ -5,10 +5,13 @@ import {
   HttpCode,
   Post,
   Request,
+  Res,
   SetMetadata,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { config } from '../config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ThrottlerGuard } from '../throttler/throttler.guard.js';
 import { AuthService } from './auth.service.js';
@@ -40,8 +43,19 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   @SetMetadata('throttle', { ttl: 60_000, limit: 5 })
   @Post('login')
-  login(@Body(new ZodValidationPipe(loginSchema)) dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(
+    @Body(new ZodValidationPipe(loginSchema)) dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.login(dto);
+    res.cookie('imper_token', result.token, {
+      httpOnly: true,
+      secure: !config.isDev,
+      sameSite: 'lax',
+      maxAge: 12 * 60 * 60 * 1000,
+      path: '/',
+    });
+    return { user: result.user };
   }
 
   @Public()
@@ -49,8 +63,46 @@ export class AuthController {
   @SetMetadata('throttle', { ttl: 60_000, limit: 3 })
   @Post('cadastro')
   @HttpCode(201)
-  cadastrar(@Body(new ZodValidationPipe(cadastrarSchema)) dto: CadastrarDto) {
-    return this.authService.cadastrar(dto);
+  async cadastrar(
+    @Body(new ZodValidationPipe(cadastrarSchema)) dto: CadastrarDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.cadastrar(dto);
+    if (result.token) {
+      res.cookie('imper_token', result.token, {
+        httpOnly: true,
+        secure: !config.isDev,
+        sameSite: 'lax',
+        maxAge: 12 * 60 * 60 * 1000,
+        path: '/',
+      });
+    }
+    return result.pendenteAtivacao
+      ? { pendenteAtivacao: true, user: result.user }
+      : { user: result.user };
+  }
+
+  @Public()
+  @Get('csrf')
+  csrf() {
+    return { ok: true };
+  }
+
+  @Portal()
+  @UseGuards(JwtAuthGuard)
+  @Post('logout')
+  logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie('imper_token', {
+      path: '/',
+      secure: !config.isDev,
+      sameSite: 'lax',
+    });
+    res.clearCookie('imper_csrf', {
+      path: '/',
+      secure: !config.isDev,
+      sameSite: 'lax',
+    });
+    return { ok: true };
   }
 
   @Public()

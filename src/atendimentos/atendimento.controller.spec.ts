@@ -123,25 +123,18 @@ describe('AtendimentoController', () => {
         1,
         'EM_ANDAMENTO',
         7,
-        { ehAdmin: false },
+        { podeIgnorarTransicao: false },
       );
     });
 
-    it('papel ADMINISTRATIVO em papeis ⇒ ehAdmin true', async () => {
+    it('permissão editar_atendimento permite ignorar transições', async () => {
       mockService.atualizarStatus.mockResolvedValue({ id: 1 });
-      const req = { user: { id: 7, papeis: ['ADMINISTRATIVO'] } } as any;
+      const req = {
+        user: { id: 7, permissoes: ['editar_atendimento'] },
+      } as any;
       await controller.atualizarStatus('1', 'NOVO', req);
       expect(mockService.atualizarStatus).toHaveBeenCalledWith(1, 'NOVO', 7, {
-        ehAdmin: true,
-      });
-    });
-
-    it('papel legado ADMIN ⇒ ehAdmin true', async () => {
-      mockService.atualizarStatus.mockResolvedValue({ id: 1 });
-      const req = { user: { id: 7, papel: 'ADMIN' } } as any;
-      await controller.atualizarStatus('1', 'NOVO', req);
-      expect(mockService.atualizarStatus).toHaveBeenCalledWith(1, 'NOVO', 7, {
-        ehAdmin: true,
+        podeIgnorarTransicao: true,
       });
     });
   });

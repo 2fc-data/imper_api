@@ -25,6 +25,12 @@ const mockPrisma: any = {
   obra: {
     findMany: vi.fn(),
     findFirst: vi.fn(),
+    update: vi.fn(),
+  },
+  aditivoObra: {
+    findUnique: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
   },
   obraAtividade: {
     findFirst: vi.fn(),
@@ -62,6 +68,7 @@ function criarService() {
 describe('PortalService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockPrisma.aditivoObra.updateMany.mockResolvedValue({ count: 1 });
   });
 
   describe('delegação', () => {
@@ -284,7 +291,7 @@ describe('PortalService', () => {
   });
 
   describe('decisão do orçamento pelo cliente', () => {
-    it('aprovarOrcamento exige status ENVIADO, aprova e notifica admins', async () => {
+    it('aprovarOrcamento exige status ENVIADO, aprova e notifica quem pode aprovar', async () => {
       mockOrcamentos.detalharParaUsuario.mockResolvedValue({
         id: 10,
         codigo: 'ORC-010',
@@ -303,7 +310,7 @@ describe('PortalService', () => {
         orcamento: { id: 10, status: 'APROVADO' },
         obra: { id: 99, codigo: 'OBR-099' },
       });
-      mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+      mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 1 }]);
 
       const res = await criarService().aprovarOrcamento(7, 10);
       expect(res.obra).toEqual({ id: 99, codigo: 'OBR-099' });
@@ -332,7 +339,7 @@ describe('PortalService', () => {
         orcamento: { id: 10, status: 'APROVADO' },
         obra: { id: 99, codigo: 'OBR-099' },
       });
-      mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+      mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 1 }]);
 
       const pagamento = {
         formaPagamento: 'CARTAO_CREDITO' as const,
@@ -357,7 +364,7 @@ describe('PortalService', () => {
       mockOrcamentos.aprovar.mockResolvedValue({
         orcamento: { id: 10, status: 'APROVADO' },
       });
-      mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+      mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 1 }]);
 
       const pagamento = {
         formaPagamento: 'CARTAO_CREDITO' as const,
@@ -372,14 +379,14 @@ describe('PortalService', () => {
       );
     });
 
-    it('recusarOrcamento exige status ENVIADO, aceita motivo opcional e notifica admins', async () => {
+    it('recusarOrcamento exige status ENVIADO, aceita motivo opcional e notifica quem pode aprovar', async () => {
       mockOrcamentos.detalharParaUsuario.mockResolvedValue({
         id: 10,
         codigo: 'ORC-010',
         status: 'ENVIADO',
       });
       mockOrcamentos.recusar.mockResolvedValue({ id: 10, status: 'RECUSADO' });
-      mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+      mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 1 }]);
 
       await criarService().recusarOrcamento(7, 10, undefined);
       expect(mockOrcamentos.recusar).toHaveBeenCalledWith(10, undefined);
@@ -445,7 +452,7 @@ describe('PortalService', () => {
         mockOrcamentos.aprovar.mockResolvedValue({
           orcamento: { id: 10, status: 'APROVADO' },
         });
-        mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+        mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 1 }]);
 
         await criarService().aprovarOrcamento(7, 10, {
           formaPagamento: 'CARTAO_CREDITO',
@@ -465,7 +472,7 @@ describe('PortalService', () => {
         mockOrcamentos.aprovar.mockResolvedValue({
           orcamento: { id: 10, status: 'APROVADO' },
         });
-        mockPrisma.user.findMany.mockResolvedValue([{ id: 1 }]);
+        mockPrisma.usuarioPapel.findMany.mockResolvedValue([{ userId: 1 }]);
 
         await criarService().aprovarOrcamento(7, 10);
         expect(mockOrcamentos.aprovar).toHaveBeenCalled();
@@ -716,6 +723,235 @@ describe('PortalService', () => {
       ).rejects.toThrow(
         'Apenas atividades concluídas podem ter revisão solicitada',
       );
+    });
+  });
+
+  describe('aditivos pelo portal — ownership', () => {
+    const aditivoPendente = {
+      id: 30,
+      obraId: 5,
+      valor: 1200,
+      status: 'PENDENTE',
+    };
+    const obraDoUsuario = {
+      id: 5,
+      codigo: 'OBR-5',
+      userId: 7,
+      user: { nome: 'Ana' },
+    };
+
+    it('aprovarAditivoPortal → 404 quando o aditivo não existe', async () => {
+      mockPrisma.aditivoObra.findUnique.mockResolvedValue(null);
+
+      try {
+        await criarService().aprovarAditivoPortal(7, 30, {});
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(404);
+        expect((e as AppError).message).toBe('Aditivo não encontrado');
+      }
+      expect(mockPrisma.obra.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.aditivoObra.update).not.toHaveBeenCalled();
+    });
+
+    it('aprovarAditivoPortal → 404 quando a obra não é acessível ao usuário', async () => {
+      mockPrisma.aditivoObra.findUnique.mockResolvedValue(aditivoPendente);
+      mockPrisma.obra.findFirst.mockResolvedValue(null);
+
+      try {
+        await criarService().aprovarAditivoPortal(7, 30, {});
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(404);
+        expect((e as AppError).message).toBe('Obra não encontrada');
+      }
+
+      expect(mockPrisma.obra.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 5,
+            OR: [
+              { userId: 7 },
+              { acessos: { some: { userId: 7, ativo: true } } },
+            ],
+          },
+        }),
+      );
+      expect(mockPrisma.aditivoObra.update).not.toHaveBeenCalled();
+      expect(mockPrisma.obra.update).not.toHaveBeenCalled();
+    });
+
+    it('aprovarAditivoPortal valida ownership antes do status (não vaza 409)', async () => {
+      mockPrisma.aditivoObra.findUnique.mockResolvedValue({
+        ...aditivoPendente,
+        status: 'APROVADO',
+      });
+      mockPrisma.obra.findFirst.mockResolvedValue(null);
+
+      try {
+        await criarService().aprovarAditivoPortal(7, 30, {});
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(404);
+        expect((e as AppError).message).toBe('Obra não encontrada');
+      }
+    });
+
+    it('aprovarAditivoPortal → 409 quando aditivo já foi processado', async () => {
+      mockPrisma.aditivoObra.findUnique.mockResolvedValue({
+        ...aditivoPendente,
+        status: 'RECUSADO',
+      });
+      mockPrisma.obra.findFirst.mockResolvedValue(obraDoUsuario);
+
+      try {
+        await criarService().aprovarAditivoPortal(7, 30, {});
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(409);
+        expect((e as AppError).message).toBe('Aditivo já foi processado');
+      }
+      expect(mockPrisma.aditivoObra.update).not.toHaveBeenCalled();
+    });
+
+    it('aprovarAditivoPortal aprova e incrementa o valorContratado da obra', async () => {
+      mockPrisma.aditivoObra.findUnique
+        .mockResolvedValueOnce(aditivoPendente)
+        .mockResolvedValueOnce({
+          ...aditivoPendente,
+          status: 'APROVADO',
+          aprovadoPorId: 7,
+          aprovadoEm: new Date(),
+          motivoDecisao: null,
+        });
+      mockPrisma.obra.findFirst.mockResolvedValue(obraDoUsuario);
+      const aprovado = {
+        ...aditivoPendente,
+        status: 'APROVADO',
+        aprovadoPorId: 7,
+        aprovadoEm: new Date(),
+        motivoDecisao: null,
+      };
+      mockPrisma.aditivoObra.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.obra.update.mockResolvedValue({ id: 5 });
+
+      const res = await criarService().aprovarAditivoPortal(7, 30, {});
+
+      expect(mockPrisma.aditivoObra.updateMany).toHaveBeenCalledWith({
+        where: { id: 30, status: 'PENDENTE' },
+        data: {
+          status: 'APROVADO',
+          motivoDecisao: null,
+          aprovadoPorId: 7,
+          aprovadoEm: expect.any(Date),
+        },
+      });
+      expect(mockPrisma.obra.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { valorContratado: { increment: 1200 } },
+      });
+      expect(res).toEqual({ aditivo: aprovado });
+    });
+
+    it('recusarAditivoPortal → 404 quando o aditivo não existe', async () => {
+      mockPrisma.aditivoObra.findUnique.mockResolvedValue(null);
+
+      try {
+        await criarService().recusarAditivoPortal(7, 30, 'Muito caro');
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(404);
+        expect((e as AppError).message).toBe('Aditivo não encontrado');
+      }
+      expect(mockPrisma.obra.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.aditivoObra.update).not.toHaveBeenCalled();
+    });
+
+    it('recusarAditivoPortal → 404 quando a obra não é acessível ao usuário', async () => {
+      mockPrisma.aditivoObra.findUnique.mockResolvedValue(aditivoPendente);
+      mockPrisma.obra.findFirst.mockResolvedValue(null);
+
+      try {
+        await criarService().recusarAditivoPortal(7, 30, 'Muito caro');
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(404);
+        expect((e as AppError).message).toBe('Obra não encontrada');
+      }
+      expect(mockPrisma.obra.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 5,
+            OR: [
+              { userId: 7 },
+              { acessos: { some: { userId: 7, ativo: true } } },
+            ],
+          },
+        }),
+      );
+      expect(mockPrisma.aditivoObra.update).not.toHaveBeenCalled();
+    });
+
+    it('recusarAditivoPortal → 409 quando aditivo já foi processado', async () => {
+      mockPrisma.aditivoObra.findUnique.mockResolvedValue({
+        ...aditivoPendente,
+        status: 'APROVADO',
+      });
+      mockPrisma.obra.findFirst.mockResolvedValue(obraDoUsuario);
+
+      try {
+        await criarService().recusarAditivoPortal(7, 30, 'Muito caro');
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(AppError);
+        expect((e as AppError).getStatus()).toBe(409);
+        expect((e as AppError).message).toBe('Aditivo já foi processado');
+      }
+      expect(mockPrisma.aditivoObra.update).not.toHaveBeenCalled();
+    });
+
+    it('recusarAditivoPortal recusa o aditivo com o usuário decisor', async () => {
+      mockPrisma.aditivoObra.findUnique
+        .mockResolvedValueOnce(aditivoPendente)
+        .mockResolvedValueOnce({
+          ...aditivoPendente,
+          status: 'RECUSADO',
+          aprovadoPorId: 7,
+          aprovadoEm: new Date(),
+          motivoDecisao: 'Muito caro',
+        });
+      mockPrisma.obra.findFirst.mockResolvedValue(obraDoUsuario);
+      const recusado = {
+        ...aditivoPendente,
+        status: 'RECUSADO',
+        aprovadoPorId: 7,
+        aprovadoEm: new Date(),
+        motivoDecisao: 'Muito caro',
+      };
+      mockPrisma.aditivoObra.updateMany.mockResolvedValue({ count: 1 });
+
+      const res = await criarService().recusarAditivoPortal(
+        7,
+        30,
+        'Muito caro',
+      );
+
+      expect(mockPrisma.aditivoObra.updateMany).toHaveBeenCalledWith({
+        where: { id: 30, status: 'PENDENTE' },
+        data: {
+          status: 'RECUSADO',
+          motivoDecisao: 'Muito caro',
+          aprovadoPorId: 7,
+          aprovadoEm: expect.any(Date),
+        },
+      });
+      expect(res).toEqual({ aditivo: recusado });
     });
   });
 });

@@ -35,6 +35,13 @@ export class EtapasController {
   constructor(private readonly service: VocabularioService) {}
 
   @Get()
+  @Permissions(
+    'gerenciar_catalogo',
+    'ver_financeiro',
+    'ver_obras',
+    'criar_atendimento',
+    'editar_atendimento',
+  )
   listar(@Query('ativo') ativo?: string) {
     const filtro =
       ativo === 'true' ? true : ativo === 'false' ? false : undefined;

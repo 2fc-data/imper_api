@@ -33,15 +33,17 @@ export class ThrottlerGuard implements CanActivate {
 
     if (!config) return true;
 
+    const now = Date.now();
+    if (this.hits.size > 10_000) {
+      for (const [key, entry] of this.hits) {
+        if (now > entry.resetAt) this.hits.delete(key);
+      }
+    }
+
     const req = context.switchToHttp().getRequest();
-    const ip =
-      req.ip ||
-      req.headers['x-forwarded-for']?.toString().split(',')[0]?.trim() ||
-      req.socket?.remoteAddress ||
-      'unknown';
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
 
     const key = `${ip}:${context.getHandler().name}`;
-    const now = Date.now();
     const entry = this.hits.get(key);
 
     if (!entry || now > entry.resetAt) {

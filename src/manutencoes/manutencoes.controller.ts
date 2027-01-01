@@ -21,6 +21,7 @@ import {
 
 @Controller('manutencoes')
 @UseGuards(JwtAuthGuard)
+@Permissions('gerenciar_equipamentos', 'aprovar_manutencao_equipamento')
 export class ManutencoesController {
   constructor(private readonly manutencoesService: ManutencoesService) {}
 

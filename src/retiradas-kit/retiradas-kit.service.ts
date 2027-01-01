@@ -61,14 +61,16 @@ export class RetiradasKitService {
     @Optional() private readonly listasCompras?: ListasComprasService,
   ) {}
 
-  async listar(filtros: {
-    colaboradorId?: number;
-    tipo?: TipoItemKit;
-    status?: StatusKit;
-    origem?: OrigemRetirada | 'TODAS';
-    dataInicio?: string;
-    dataFim?: string;
-  } = {}): Promise<RegistroKitUnificado[]> {
+  async listar(
+    filtros: {
+      colaboradorId?: number;
+      tipo?: TipoItemKit;
+      status?: StatusKit;
+      origem?: OrigemRetirada | 'TODAS';
+      dataInicio?: string;
+      dataFim?: string;
+    } = {},
+  ): Promise<RegistroKitUnificado[]> {
     const origem = filtros.origem ?? 'KIT';
 
     const filtroData =
@@ -84,7 +86,9 @@ export class RetiradasKitService {
         : undefined;
 
     const whereEquipamento: Prisma.RetiradaEquipamentoWhereInput = {
-      ...(filtros.colaboradorId ? { colaboradorId: filtros.colaboradorId } : {}),
+      ...(filtros.colaboradorId
+        ? { colaboradorId: filtros.colaboradorId }
+        : {}),
       ...(filtros.status ? { status: filtros.status } : {}),
       ...(origem === 'KIT'
         ? { executucaoAtividadeId: null }
@@ -95,7 +99,9 @@ export class RetiradasKitService {
     };
 
     const whereEpi: Prisma.EntregaEpiWhereInput = {
-      ...(filtros.colaboradorId ? { colaboradorId: filtros.colaboradorId } : {}),
+      ...(filtros.colaboradorId
+        ? { colaboradorId: filtros.colaboradorId }
+        : {}),
       ...(filtros.status ? { status: filtros.status } : {}),
       ...(origem === 'KIT'
         ? { executucaoAtividadeId: null, separacaoId: null }
@@ -177,8 +183,7 @@ export class RetiradasKitService {
       id: e.id,
       chave: `EPI-${e.id}`,
       tipo: 'EPI',
-      origem:
-        e.executucaoAtividadeId || e.separacaoId ? 'OBRA' : 'KIT',
+      origem: e.executucaoAtividadeId || e.separacaoId ? 'OBRA' : 'KIT',
       status: e.status,
       quantidade: Number(e.quantidade),
       dataRetirada: e.data.toISOString(),
@@ -202,7 +207,9 @@ export class RetiradasKitService {
     );
   }
 
-  async resumoColaboradores(filtros: { origem?: OrigemRetirada | 'TODAS' } = {}) {
+  async resumoColaboradores(
+    filtros: { origem?: OrigemRetirada | 'TODAS' } = {},
+  ) {
     const registros = await this.listar({ origem: filtros.origem ?? 'KIT' });
     const mapa = new Map<
       number,
@@ -270,10 +277,7 @@ export class RetiradasKitService {
       );
     }
     if (!colaborador.ativo) {
-      throw new AppError(
-        409,
-        `Colaborador "${colaborador.nome}" está inativo`,
-      );
+      throw new AppError(409, `Colaborador "${colaborador.nome}" está inativo`);
     }
 
     const dataRetirada = dados.dataRetirada
@@ -367,7 +371,10 @@ export class RetiradasKitService {
           }
           const qtd = Number(item.quantidade ?? 1);
           if (!Number.isFinite(qtd) || qtd <= 0) {
-            throw new AppError(400, 'Quantidade do EPI deve ser maior que zero');
+            throw new AppError(
+              400,
+              'Quantidade do EPI deve ser maior que zero',
+            );
           }
 
           const epi = await tx.epi.findUnique({
@@ -431,7 +438,10 @@ export class RetiradasKitService {
   ) {
     const statusFinal = dados.status ?? 'DEVOLVIDO';
     if (statusFinal !== 'DEVOLVIDO' && statusFinal !== 'PERDIDO') {
-      throw new AppError(400, 'Status de devolução deve ser DEVOLVIDO ou PERDIDO');
+      throw new AppError(
+        400,
+        'Status de devolução deve ser DEVOLVIDO ou PERDIDO',
+      );
     }
 
     const dataDev = dados.dataDevolucao
@@ -446,7 +456,9 @@ export class RetiradasKitService {
         where: { id },
       });
       if (!atual) {
-        throw new NotFoundException(`Retirada de equipamento ${id} não encontrada`);
+        throw new NotFoundException(
+          `Retirada de equipamento ${id} não encontrada`,
+        );
       }
       if (atual.status !== 'EM_USO') {
         throw new AppError(

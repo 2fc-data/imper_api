@@ -749,10 +749,21 @@ export class OrcamentosService {
 
     const motivoNormalizado = motivo?.trim() || null;
 
-    return this.prisma.orcamento.update({
-      where: { id },
-      data: { status: 'RECUSADO', motivoRejeicao: motivoNormalizado },
-      include: includeResumo,
+    return this.prisma.$transaction(async (tx) => {
+      const reservado = await tx.orcamento.updateMany({
+        where: {
+          id,
+          status: { in: ['RASCUNHO', 'ENVIADO'] },
+        },
+        data: { status: 'RECUSADO', motivoRejeicao: motivoNormalizado },
+      });
+      if (reservado.count !== 1) {
+        throw new AppError(409, 'Orçamento já foi processado');
+      }
+      return tx.orcamento.findUnique({
+        where: { id },
+        include: includeResumo,
+      });
     });
   }
 
@@ -816,8 +827,12 @@ export class OrcamentosService {
       );
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.orcamento.update({
-        where: { id },
+      const reservado = await tx.orcamento.updateMany({
+        where: {
+          id,
+          status: { in: ['RASCUNHO', 'ENVIADO'] },
+          obra: { is: null },
+        },
         data: {
           status: 'APROVADO',
           aprovadoPorId: userId,
@@ -828,6 +843,9 @@ export class OrcamentosService {
           dataPrimeiraParcela,
         },
       });
+      if (reservado.count !== 1) {
+        throw new AppError(409, 'Orçamento já foi aprovado ou processado');
+      }
 
       const obra = await this.criarObraComRetry(tx, {
         orcamentoId: orcamento.id,

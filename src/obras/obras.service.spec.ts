@@ -5,7 +5,12 @@ const mockTx = {
   obraEtapa: { create: vi.fn() },
   obraAtividade: { create: vi.fn(), update: vi.fn() },
   obraAtividadeMaterial: { create: vi.fn(), deleteMany: vi.fn() },
-  aditivoObra: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  aditivoObra: {
+    create: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+  },
   aditivoObraItem: { createMany: vi.fn() },
 };
 
@@ -31,6 +36,7 @@ const mockPrisma = {
     create: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   material: {
     findMany: vi.fn(),
@@ -218,7 +224,10 @@ describe('ObrasService', () => {
     });
 
     it('cria aditivo com prestador terceirizado/locação calculando dias x diária e detalhesJson', async () => {
-      mockPrisma.obra.findUnique.mockResolvedValue({ id: 10, status: 'PLANEJADA' });
+      mockPrisma.obra.findUnique.mockResolvedValue({
+        id: 10,
+        status: 'PLANEJADA',
+      });
       mockTx.aditivoObra.create.mockResolvedValue({
         id: 2,
         obraId: 10,
@@ -290,8 +299,11 @@ describe('ObrasService', () => {
         valor: 1000,
         status: 'PENDENTE',
       });
-      mockTx.aditivoObra.update.mockResolvedValue({
+      mockTx.aditivoObra.updateMany.mockResolvedValue({ count: 1 });
+      mockTx.aditivoObra.findUnique.mockResolvedValue({
         id: 1,
+        obraId: 10,
+        valor: 1000,
         status: 'APROVADO',
       });
 
@@ -306,14 +318,16 @@ describe('ObrasService', () => {
     });
 
     it('recusa aditivo alterando status para RECUSADO', async () => {
-      mockPrisma.aditivoObra.findUnique.mockResolvedValue({
-        id: 1,
-        status: 'PENDENTE',
-      });
-      mockPrisma.aditivoObra.update.mockResolvedValue({
-        id: 1,
-        status: 'RECUSADO',
-      });
+      mockPrisma.aditivoObra.findUnique
+        .mockResolvedValueOnce({
+          id: 1,
+          status: 'PENDENTE',
+        })
+        .mockResolvedValueOnce({
+          id: 1,
+          status: 'RECUSADO',
+        });
+      mockPrisma.aditivoObra.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await service.recusarAditivo(1, 2);
       expect(result.aditivo.status).toBe('RECUSADO');
@@ -321,14 +335,14 @@ describe('ObrasService', () => {
   });
 
   describe('salvarCronograma', () => {
-    it('bloqueia quem não é ADMIN/ADMINISTRATIVO', async () => {
+    it('bloqueia quem não tem permissão para editar obra', async () => {
       await expect(
         service.salvarCronograma(
           1,
           { atividades: [{ atividadeId: 'a1', dataPrevista: '2026-12-01' }] },
-          ['SUPERVISOR OBRAS'],
+          [],
         ),
-      ).rejects.toThrow('Apenas administradores podem definir o cronograma');
+      ).rejects.toThrow('Permissão para editar obra necessária');
     });
 
     it('lança 404 quando a obra não existe', async () => {
@@ -338,7 +352,7 @@ describe('ObrasService', () => {
         service.salvarCronograma(
           1,
           { atividades: [{ atividadeId: 'a1', dataPrevista: null }] },
-          ['ADMIN'],
+          ['editar_obra'],
         ),
       ).rejects.toThrow('Obra não encontrada');
     });
@@ -356,7 +370,7 @@ describe('ObrasService', () => {
               { atividadeId: 'a2', dataPrevista: '2026-12-02' },
             ],
           },
-          ['ADMIN'],
+          ['editar_obra'],
         ),
       ).rejects.toThrow('Atividade não pertence a esta obra');
     });
@@ -377,7 +391,7 @@ describe('ObrasService', () => {
             { atividadeId: 'a2', dataPrevista: null },
           ],
         },
-        ['ADMINISTRATIVO'],
+        ['editar_obra'],
       );
 
       expect(result).toEqual({ atualizadas: 2 });

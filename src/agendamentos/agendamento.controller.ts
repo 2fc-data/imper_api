@@ -33,6 +33,7 @@ export class AgendamentoController {
   ) {}
 
   @Get()
+  @Permissions('criar_atendimento', 'editar_atendimento')
   async listar(
     @Query('status') status?: StatusAgendamento,
     @Query('tipo') tipo?: TipoAgendamento,
@@ -50,11 +51,13 @@ export class AgendamentoController {
   }
 
   @Get(':id')
+  @Permissions('criar_atendimento', 'editar_atendimento')
   async detalhar(@Param('id') id: string) {
     return this.agendamentoService.detalhar(Number(id));
   }
 
   @Get(':id/rota')
+  @Permissions('criar_atendimento', 'editar_atendimento')
   async rota(@Param('id') id: string) {
     return this.rotaService.calcularRota(Number(id));
   }

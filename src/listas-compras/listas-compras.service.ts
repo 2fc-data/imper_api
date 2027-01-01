@@ -513,25 +513,32 @@ export class ListasComprasService {
     return this.buscarOuFalhar(id);
   }
 
-  async listarPendentesAprovacao(usuarioId: number, isAdmin = false) {
+  async listarPendentesAprovacao(
+    usuarioId: number,
+    podeGerenciarEstoque = false,
+  ) {
     return this.prisma.listaCompra.findMany({
       where: {
         status: 'ENVIADA',
-        ...(isAdmin ? {} : { NOT: { enviadoPorId: usuarioId } }),
+        ...(podeGerenciarEstoque ? {} : { NOT: { enviadoPorId: usuarioId } }),
       },
       include: INCLUDE_LISTA,
       orderBy: { enviadoEm: 'asc' },
     });
   }
 
-  async aprovar(id: number, usuarioId: number, isAdmin = false) {
+  async aprovar(id: number, usuarioId: number, podeGerenciarEstoque = false) {
     const lista = await this.buscarOuFalhar(id);
     if (lista.status !== 'ENVIADA') {
       throw new ConflictException(
         'Somente listas enviadas podem ser aprovadas',
       );
     }
-    if (!isAdmin && lista.enviadoPorId && lista.enviadoPorId === usuarioId) {
+    if (
+      !podeGerenciarEstoque &&
+      lista.enviadoPorId &&
+      lista.enviadoPorId === usuarioId
+    ) {
       throw new ForbiddenException(
         'Você não pode aprovar uma lista enviada por você mesmo',
       );
@@ -573,7 +580,7 @@ export class ListasComprasService {
     id: number,
     motivo: string,
     usuarioId: number,
-    isAdmin = false,
+    podeGerenciarEstoque = false,
   ) {
     const lista = await this.buscarOuFalhar(id);
     if (lista.status !== 'ENVIADA') {
@@ -581,7 +588,11 @@ export class ListasComprasService {
         'Somente listas enviadas podem ser recusadas',
       );
     }
-    if (!isAdmin && lista.enviadoPorId && lista.enviadoPorId === usuarioId) {
+    if (
+      !podeGerenciarEstoque &&
+      lista.enviadoPorId &&
+      lista.enviadoPorId === usuarioId
+    ) {
       throw new ForbiddenException(
         'Você não pode recusar uma lista enviada por você mesmo',
       );

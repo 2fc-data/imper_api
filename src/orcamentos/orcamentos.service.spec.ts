@@ -5,7 +5,12 @@ import type { CriarOrcamentoDto } from './dto/orcamentos.dto.js';
 import { OrcamentosService } from './orcamentos.service.js';
 
 const mockTx = {
-  orcamento: { update: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
+  orcamento: {
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    findUnique: vi.fn(),
+    delete: vi.fn(),
+  },
   orcamentoObraFicha: { upsert: vi.fn(), deleteMany: vi.fn() },
   orcamentoAtividade: { deleteMany: vi.fn(), create: vi.fn() },
   orcamentoDespesaAdicional: { deleteMany: vi.fn(), create: vi.fn() },
@@ -46,6 +51,7 @@ const mockPrisma = {
     create: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
   },
   orcamentoObraFicha: { deleteMany: vi.fn() },
@@ -868,7 +874,8 @@ describe('OrcamentosService', () => {
         id: 1,
         status: 'ENVIADO',
       });
-      mockPrisma.orcamento.update.mockResolvedValue({
+      mockTx.orcamento.updateMany.mockResolvedValue({ count: 1 });
+      mockTx.orcamento.findUnique.mockResolvedValue({
         id: 1,
         status: 'RECUSADO',
         motivoRejeicao: 'Valor acima do orçado',
@@ -876,10 +883,12 @@ describe('OrcamentosService', () => {
 
       const result = await service.recusar(1, 'Valor acima do orçado');
 
-      expect(mockPrisma.orcamento.update).toHaveBeenCalledWith({
-        where: { id: 1 },
+      expect(mockTx.orcamento.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 1,
+          status: { in: ['RASCUNHO', 'ENVIADO'] },
+        },
         data: { status: 'RECUSADO', motivoRejeicao: 'Valor acima do orçado' },
-        include: expect.any(Object),
       });
       expect(result).toEqual({
         id: 1,
@@ -893,7 +902,8 @@ describe('OrcamentosService', () => {
         id: 2,
         status: 'RASCUNHO',
       });
-      mockPrisma.orcamento.update.mockResolvedValue({
+      mockTx.orcamento.updateMany.mockResolvedValue({ count: 1 });
+      mockTx.orcamento.findUnique.mockResolvedValue({
         id: 2,
         status: 'RECUSADO',
         motivoRejeicao: 'Desistência do cliente',
@@ -901,7 +911,7 @@ describe('OrcamentosService', () => {
 
       await service.recusar(2, 'Desistência do cliente');
 
-      expect(mockPrisma.orcamento.update).toHaveBeenCalledWith(
+      expect(mockTx.orcamento.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: {
             status: 'RECUSADO',
@@ -942,6 +952,10 @@ describe('OrcamentosService', () => {
   });
 
   describe('aprovar', () => {
+    beforeEach(() => {
+      mockTx.orcamento.updateMany.mockResolvedValue({ count: 1 });
+    });
+
     function orcamentoAprovavel(): any {
       return {
         id: 1,
@@ -1073,8 +1087,12 @@ describe('OrcamentosService', () => {
 
       const result = await service.aprovar(1, 99);
 
-      expect(mockTx.orcamento.update).toHaveBeenCalledWith({
-        where: { id: 1 },
+      expect(mockTx.orcamento.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 1,
+          status: { in: ['RASCUNHO', 'ENVIADO'] },
+          obra: { is: null },
+        },
         data: {
           status: 'APROVADO',
           aprovadoPorId: 99,
@@ -1219,8 +1237,12 @@ describe('OrcamentosService', () => {
         dataPrimeiraParcela: '2027-01-31',
       });
 
-      expect(mockTx.orcamento.update).toHaveBeenCalledWith({
-        where: { id: 1 },
+      expect(mockTx.orcamento.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 1,
+          status: { in: ['RASCUNHO', 'ENVIADO'] },
+          obra: { is: null },
+        },
         data: expect.objectContaining({
           status: 'APROVADO',
           formaPagamento: 'PIX',
@@ -1288,8 +1310,12 @@ describe('OrcamentosService', () => {
         dataPrimeiraParcela: '2027-01-10',
       });
 
-      expect(mockTx.orcamento.update).toHaveBeenCalledWith({
-        where: { id: 1 },
+      expect(mockTx.orcamento.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 1,
+          status: { in: ['RASCUNHO', 'ENVIADO'] },
+          obra: { is: null },
+        },
         data: expect.objectContaining({
           status: 'APROVADO',
           formaPagamento: 'DINHEIRO',

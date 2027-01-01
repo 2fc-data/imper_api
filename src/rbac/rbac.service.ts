@@ -3,6 +3,13 @@ import { AppError } from '../lib/errors.js';
 import { normalize } from '../lib/utils.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+const PAPEIS_CRITICOS = ['ADMINISTRATIVO', 'CLIENTE'];
+const PERMISSAO_GERENCIAR_PAPEIS = 'gerenciar_papeis';
+
+function ehPapelCritico(nome: string): boolean {
+  return PAPEIS_CRITICOS.includes(normalize(nome));
+}
+
 @Injectable()
 export class RbacService {
   constructor(private readonly prisma: PrismaService) {}
@@ -42,6 +49,21 @@ export class RbacService {
     id: number,
     data: { nome?: string; descricao?: string },
   ) {
+    const papelAtual = await this.prisma.papelRbac.findUnique({
+      where: { id },
+    });
+    if (!papelAtual) throw new AppError(404, 'Papel não encontrado');
+
+    const nomeAtual = normalize(papelAtual.nome);
+    const nomeNovo = data.nome ? normalize(data.nome) : undefined;
+    if (
+      nomeNovo &&
+      nomeNovo !== nomeAtual &&
+      (ehPapelCritico(nomeAtual) || ehPapelCritico(nomeNovo))
+    ) {
+      throw new AppError(409, 'Papéis críticos não podem ser renomeados');
+    }
+
     if (data.nome) {
       const exists = await this.prisma.papelRbac.findFirst({
         where: { nome: normalize(data.nome), NOT: { id } },
@@ -59,6 +81,11 @@ export class RbacService {
   }
 
   async excluirPapel(id: number) {
+    const papel = await this.prisma.papelRbac.findUnique({ where: { id } });
+    if (!papel) throw new AppError(404, 'Papel não encontrado');
+    if (ehPapelCritico(papel.nome)) {
+      throw new AppError(409, 'Papéis críticos não podem ser excluídos');
+    }
     const hasUsers = await this.prisma.usuarioPapel.findFirst({
       where: { papelId: id },
     });
@@ -85,15 +112,57 @@ export class RbacService {
     return { permissoesIds };
   }
 
-  async definirPermissoes(papelId: number, permissoesIds: number[]) {
+  async definirPermissoes(
+    papelId: number,
+    permissoesIds: number[],
+    atorId?: number,
+  ) {
     const papel = await this.prisma.papelRbac.findUnique({
       where: { id: papelId },
     });
     if (!papel) throw new AppError(404, 'Papel não encontrado');
-    await this.prisma.papelPermissao.deleteMany({ where: { papelId } });
-    if (permissoesIds.length === 0) return { ok: true };
-    await this.prisma.papelPermissao.createMany({
-      data: permissoesIds.map((permissaoId) => ({ papelId, permissaoId })),
+
+    const ids = Array.from(new Set(permissoesIds));
+    if (ids.length === 0 && ehPapelCritico(papel.nome)) {
+      throw new AppError(409, 'Papéis críticos não podem ficar sem permissões');
+    }
+
+    if (atorId !== undefined) {
+      const permissaoGerenciar = await this.prisma.permissao.findUnique({
+        where: { chave: PERMISSAO_GERENCIAR_PAPEIS },
+        select: { id: true },
+      });
+      if (permissaoGerenciar && !ids.includes(permissaoGerenciar.id)) {
+        const outroPapel = await this.prisma.usuarioPapel.findFirst({
+          where: {
+            userId: atorId,
+            papelId: { not: papelId },
+            papel: {
+              permissoes: {
+                some: {
+                  permissao: { chave: PERMISSAO_GERENCIAR_PAPEIS },
+                },
+              },
+            },
+          },
+          select: { papelId: true },
+        });
+        if (!outroPapel) {
+          throw new AppError(
+            409,
+            'Não é possível remover sua própria permissão de gerenciar papéis',
+          );
+        }
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.papelPermissao.deleteMany({ where: { papelId } });
+      if (ids.length > 0) {
+        await tx.papelPermissao.createMany({
+          data: ids.map((permissaoId) => ({ papelId, permissaoId })),
+        });
+      }
     });
     return { ok: true };
   }

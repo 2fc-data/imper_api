@@ -14,15 +14,16 @@ import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import {
   type OrigemRetirada,
   type RegistrarRetiradaKitInput,
+  RetiradasKitService,
   type StatusKit,
   type TipoItemKit,
-  RetiradasKitService,
 } from './retiradas-kit.service.js';
 
 type UsuarioReq = { id: number };
 
 @Controller('retiradas-kit')
 @UseGuards(JwtAuthGuard)
+@Permissions('separar_item', 'gerenciar_estoque', 'gerenciar_equipamentos')
 export class RetiradasKitController {
   constructor(private readonly service: RetiradasKitService) {}
 

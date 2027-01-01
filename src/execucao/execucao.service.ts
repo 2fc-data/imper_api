@@ -10,6 +10,27 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class ExecucaoService {
   constructor(private readonly prisma: PrismaService) {}
 
+  listarColaboradores() {
+    return this.prisma.user.findMany({
+      where: {
+        ativo: true,
+        papeis: {
+          some: {
+            papel: { nome: { in: ['COLABORADOR', 'COLABORADORES'] } },
+          },
+        },
+      },
+      select: {
+        id: true,
+        nome: true,
+        papeis: {
+          select: { papel: { select: { id: true, nome: true } } },
+        },
+      },
+      orderBy: { nome: 'asc' },
+    });
+  }
+
   listar(obraId?: number) {
     return this.prisma.execucaoAtividade.findMany({
       where: obraId ? { atividade: { obraEtapa: { obraId } } } : undefined,

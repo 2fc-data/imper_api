@@ -8,6 +8,7 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
+import { Permissions } from '../auth/decorators/permissions.decorator.js';
 import { Portal } from '../auth/decorators/portal.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -119,6 +120,7 @@ export class PortalController {
   }
 
   @Post('aditivos/:id/aprovar')
+  @Permissions('aprovar_aditivo')
   aprovarAditivoPortal(
     @CurrentUser() user: UsuarioReq,
     @Param('id') id: string,
@@ -133,6 +135,7 @@ export class PortalController {
   }
 
   @Post('aditivos/:id/recusar')
+  @Permissions('aprovar_aditivo')
   recusarAditivoPortal(
     @CurrentUser() user: UsuarioReq,
     @Param('id') id: string,

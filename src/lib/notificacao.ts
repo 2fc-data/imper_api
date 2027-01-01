@@ -46,3 +46,30 @@ export async function notificarPapeis(
     await notificarUsuarios(prisma, uniqueIds, input);
   }
 }
+
+export async function notificarPermissoes(
+  prisma: PrismaService,
+  chavesPermissoes: string[],
+  input: {
+    titulo: string;
+    mensagem: string;
+    link?: string | null;
+    obraId?: number | null;
+  },
+): Promise<void> {
+  const vinculacoes = await prisma.usuarioPapel.findMany({
+    where: {
+      user: { ativo: true },
+      papel: {
+        permissoes: {
+          some: { permissao: { chave: { in: chavesPermissoes } } },
+        },
+      },
+    },
+    select: { userId: true },
+  });
+  const uniqueIds = [...new Set(vinculacoes.map((v) => v.userId))];
+  if (uniqueIds.length) {
+    await notificarUsuarios(prisma, uniqueIds, input);
+  }
+}

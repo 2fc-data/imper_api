@@ -19,6 +19,11 @@ import {
 
 @Controller('equipamentos')
 @UseGuards(JwtAuthGuard)
+@Permissions(
+  'gerenciar_estoque',
+  'gerenciar_equipamentos',
+  'criar_lista_compras',
+)
 export class EquipamentosController {
   constructor(private readonly equipamentosService: EquipamentosService) {}
 

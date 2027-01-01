@@ -29,6 +29,12 @@ interface RequestWithUser extends Request {
 
 @Controller('materiais')
 @UseGuards(JwtAuthGuard)
+@Permissions(
+  'gerenciar_estoque',
+  'criar_material',
+  'entrada_estoque',
+  'criar_lista_compras',
+)
 export class MateriaisController {
   constructor(private readonly materiaisService: MateriaisService) {}
 

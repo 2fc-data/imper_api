@@ -145,6 +145,10 @@ export class ObrasService {
 
     if (!obra) throw new AppError(404, 'Obra não encontrada');
 
+    // Filtro de visibilidade das avaliações por papel é intencional e segue o
+    // spec docs/superpowers/specs/2026-11-28-cronograma-atividades-avaliacoes-revisao-design.md:
+    // Cliente vê apenas as próprias avaliações; Supervisor nunca vê as
+    // avaliações de colaborador (nem o resumo); Admin vê tudo + média por obra.
     const papeis = viewer?.papeis ?? [];
     const somenteSupervisor =
       papeis.length > 0 &&
@@ -753,14 +757,23 @@ export class ObrasService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const aprovado = await tx.aditivoObra.update({
-        where: { id: aditivoId },
+      const reservado = await tx.aditivoObra.updateMany({
+        where: { id: aditivoId, status: 'PENDENTE' },
         data: {
           status: 'APROVADO',
           aprovadoPorId: userId,
           aprovadoEm: new Date(),
         },
       });
+      if (reservado.count !== 1) {
+        throw new AppError(409, 'Aditivo já foi processado');
+      }
+
+      const aprovado = await tx.aditivoObra.findUnique({
+        where: { id: aditivoId },
+        include: { obra: true, itens: true },
+      });
+      if (!aprovado) throw new AppError(404, 'Aditivo não encontrado');
 
       await tx.obra.update({
         where: { id: aditivo.obraId },
@@ -948,31 +961,33 @@ export class ObrasService {
     if (aditivo.status !== 'PENDENTE') {
       throw new AppError(409, 'Aditivo já foi processado');
     }
-
-    const recusado = await this.prisma.aditivoObra.update({
-      where: { id: aditivoId },
+    const reservado = await this.prisma.aditivoObra.updateMany({
+      where: { id: aditivoId, status: 'PENDENTE' },
       data: {
         status: 'RECUSADO',
         aprovadoPorId: userId,
         aprovadoEm: new Date(),
       },
     });
+    if (reservado.count !== 1) {
+      throw new AppError(409, 'Aditivo já foi processado');
+    }
+
+    const recusado = await this.prisma.aditivoObra.findUnique({
+      where: { id: aditivoId },
+    });
+    if (!recusado) throw new AppError(404, 'Aditivo não encontrado');
     return { aditivo: recusado };
   }
 
   async salvarCronograma(
     obraId: number,
     data: SalvarCronogramaInput,
-    papeis: string[],
+    permissoes: string[],
   ) {
-    const podeEditar = papeis.some(
-      (p) => p === 'ADMIN' || p === 'ADMINISTRATIVO',
-    );
+    const podeEditar = permissoes.includes('editar_obra');
     if (!podeEditar) {
-      throw new AppError(
-        403,
-        'Apenas administradores podem definir o cronograma',
-      );
+      throw new AppError(403, 'Permissão para editar obra necessária');
     }
 
     const obra = await this.prisma.obra.findUnique({

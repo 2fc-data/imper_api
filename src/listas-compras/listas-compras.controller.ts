@@ -29,16 +29,7 @@ import {
 import { ListasComprasService } from './listas-compras.service.js';
 
 interface RequestWithUser extends Request {
-  user?: { id: number; papel?: string; papeis?: string[] };
-}
-
-function usuarioEhAdmin(user?: { papel?: string; papeis?: string[] }): boolean {
-  if (!user) return false;
-  const lista = [...(user.papeis ?? []), ...(user.papel ? [user.papel] : [])];
-  return lista.some((p) => {
-    const n = p.trim().toUpperCase();
-    return n === 'ADMIN' || n === 'ADMINISTRATIVO';
-  });
+  user?: { id: number; permissoes?: string[] };
 }
 
 @Controller('listas-compras')
@@ -47,6 +38,15 @@ export class ListasComprasController {
   constructor(private readonly service: ListasComprasService) {}
 
   @Get()
+  @Permissions(
+    'criar_lista_compras',
+    'aprovar_lista_compras',
+    'gerenciar_estoque',
+    'gerenciar_equipamentos',
+    'gerenciar_epis',
+    'criar_material',
+    'entrada_estoque',
+  )
   async obter(
     @Query(new ZodValidationPipe(listarListaComprasQuerySchema))
     query: ListarListaComprasQueryInput,
@@ -61,6 +61,15 @@ export class ListasComprasController {
   }
 
   @Get('rodadas')
+  @Permissions(
+    'criar_lista_compras',
+    'aprovar_lista_compras',
+    'gerenciar_estoque',
+    'gerenciar_equipamentos',
+    'gerenciar_epis',
+    'criar_material',
+    'entrada_estoque',
+  )
   async listarRodadas(
     @Query(new ZodValidationPipe(listarListaComprasQuerySchema))
     query: ListarListaComprasQueryInput,
@@ -79,16 +88,33 @@ export class ListasComprasController {
   async listarPendentesAprovacao(@Req() req: RequestWithUser) {
     return this.service.listarPendentesAprovacao(
       req.user?.id ?? 0,
-      usuarioEhAdmin(req.user),
+      req.user?.permissoes?.includes('gerenciar_estoque') ?? false,
     );
   }
 
   @Get('pre-lista')
+  @Permissions(
+    'criar_lista_compras',
+    'gerenciar_estoque',
+    'gerenciar_equipamentos',
+    'gerenciar_epis',
+    'criar_material',
+    'entrada_estoque',
+  )
   async listarPreLista(@Query('tipo') tipo?: TipoListaCompra) {
     return this.service.listarPreListaEstoqueMinimo(tipo ?? 'MATERIAL');
   }
 
   @Get(':id')
+  @Permissions(
+    'criar_lista_compras',
+    'aprovar_lista_compras',
+    'gerenciar_estoque',
+    'gerenciar_equipamentos',
+    'gerenciar_epis',
+    'criar_material',
+    'entrada_estoque',
+  )
   async buscar(@Param('id') id: string) {
     return this.service.buscarOuFalhar(Number(id));
   }
@@ -134,7 +160,7 @@ export class ListasComprasController {
     return this.service.aprovar(
       Number(id),
       req.user?.id ?? 0,
-      usuarioEhAdmin(req.user),
+      req.user?.permissoes?.includes('gerenciar_estoque') ?? false,
     );
   }
 
@@ -149,7 +175,7 @@ export class ListasComprasController {
       Number(id),
       body.motivo,
       req.user?.id ?? 0,
-      usuarioEhAdmin(req.user),
+      req.user?.permissoes?.includes('gerenciar_estoque') ?? false,
     );
   }
 
@@ -200,6 +226,7 @@ export class ListasComprasController {
   }
 
   @Post(':id/itens/:itemId/conferir')
+  @Permissions('aprovar_lista_compras')
   async conferirItem(
     @Param('id') id: string,
     @Param('itemId') itemId: string,
@@ -213,6 +240,7 @@ export class ListasComprasController {
   }
 
   @Post(':id/itens/:itemId/desfazer-conferencia')
+  @Permissions('aprovar_lista_compras')
   async desfazerConferenciaItem(
     @Param('id') id: string,
     @Param('itemId') itemId: string,

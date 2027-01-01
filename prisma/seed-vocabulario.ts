@@ -278,8 +278,8 @@ async function main() {
   }
 
   // ── Permissão de gestão do catálogo (T8 — RBAC) ────────────────────
-  // Idempotente: cria a chave se não existir e vincula aos papéis que já
-  // têm gerenciar_servicos (ADMIN, SUPERVISOR) — evita 403 nas rotas de
+  // Idempotente: cria a chave se não existir e vincula aos papéis de gestão
+  // definidos no seed canônico (seed-rbac.ts) — evita 403 nas rotas de
   // escrita do vocabulário.
   console.log('\n--- Permissão gerenciar_catalogo (RBAC) ---');
   const perm = await p.permissao.upsert({
@@ -292,7 +292,11 @@ async function main() {
     },
   });
   const papeisGestao = await p.papelRbac.findMany({
-    where: { nome: { in: ['ADMIN', 'SUPERVISOR'] } },
+    where: {
+      nome: {
+        in: ['ADMINISTRATIVO', 'SUPERVISOR', 'SUPERVISOR OBRAS', 'ALMOXARIFE'],
+      },
+    },
   });
   for (const papel of papeisGestao) {
     await p.papelPermissao.upsert({

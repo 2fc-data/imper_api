@@ -3,7 +3,7 @@ import { AgendamentoService } from '../agendamentos/agendamento.service.js';
 import { AtendimentoService } from '../atendimentos/atendimento.service.js';
 import { decorarAtividades, janelaEtapa } from '../lib/cronograma.js';
 import { AppError } from '../lib/errors.js';
-import { notificarPapeis } from '../lib/notificacao.js';
+import { notificarPermissoes } from '../lib/notificacao.js';
 import { parseSugestoesPagamento } from '../orcamentos/dto/orcamentos.dto.js';
 import { OrcamentosService } from '../orcamentos/orcamentos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -130,21 +130,6 @@ export class PortalService {
     motivo?: string,
     pagamentoResumo?: string,
   ) {
-    const aprovadores = await this.prisma.user.findMany({
-      where: {
-        ativo: true,
-        papeis: {
-          some: {
-            papel: {
-              nome: 'ADMINISTRATIVO',
-            },
-          },
-        },
-      },
-      select: { id: true },
-    });
-    if (aprovadores.length === 0) return;
-
     const titulo =
       decisao === 'APROVADO'
         ? `Orçamento ${codigo} aprovado pelo cliente`
@@ -161,13 +146,10 @@ export class PortalService {
         ? `/obras/${obraId}`
         : `/orcamentos?abrir=${orcamentoId}`;
 
-    await this.prisma.notificacao.createMany({
-      data: aprovadores.map((u) => ({
-        userId: u.id,
-        titulo,
-        mensagem,
-        link,
-      })),
+    await notificarPermissoes(this.prisma, ['aprovar_orcamento'], {
+      titulo,
+      mensagem,
+      link,
     });
   }
 
@@ -252,19 +234,29 @@ export class PortalService {
       include: { obra: true },
     });
     if (!aditivo) throw new AppError(404, 'Aditivo não encontrado');
+    await this.obraAcessivel(userId, aditivo.obraId);
     if (aditivo.status !== 'PENDENTE') {
       throw new AppError(409, 'Aditivo já foi processado');
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const aprovado = await tx.aditivoObra.update({
-        where: { id: aditivoId },
+      const reservado = await tx.aditivoObra.updateMany({
+        where: { id: aditivoId, status: 'PENDENTE' },
         data: {
           status: 'APROVADO',
+          motivoDecisao: body.motivo?.trim() || null,
           aprovadoPorId: userId,
           aprovadoEm: new Date(),
         },
       });
+      if (reservado.count !== 1) {
+        throw new AppError(409, 'Aditivo já foi processado');
+      }
+
+      const aprovado = await tx.aditivoObra.findUnique({
+        where: { id: aditivoId },
+      });
+      if (!aprovado) throw new AppError(404, 'Aditivo não encontrado');
 
       await tx.obra.update({
         where: { id: aditivo.obraId },
@@ -284,18 +276,27 @@ export class PortalService {
       where: { id: aditivoId },
     });
     if (!aditivo) throw new AppError(404, 'Aditivo não encontrado');
+    await this.obraAcessivel(userId, aditivo.obraId);
     if (aditivo.status !== 'PENDENTE') {
       throw new AppError(409, 'Aditivo já foi processado');
     }
-
-    const recusado = await this.prisma.aditivoObra.update({
-      where: { id: aditivoId },
+    const reservado = await this.prisma.aditivoObra.updateMany({
+      where: { id: aditivoId, status: 'PENDENTE' },
       data: {
         status: 'RECUSADO',
+        motivoDecisao: motivo?.trim() || null,
         aprovadoPorId: userId,
         aprovadoEm: new Date(),
       },
     });
+    if (reservado.count !== 1) {
+      throw new AppError(409, 'Aditivo já foi processado');
+    }
+
+    const recusado = await this.prisma.aditivoObra.findUnique({
+      where: { id: aditivoId },
+    });
+    if (!recusado) throw new AppError(404, 'Aditivo não encontrado');
     return { aditivo: recusado };
   }
 
@@ -398,31 +399,23 @@ export class PortalService {
       const motivoTxt = data.comentario?.trim()
         ? ` Motivo: "${data.comentario.trim()}"`
         : '';
-      await notificarPapeis(
-        this.prisma,
-        ['ADMIN', 'ADMINISTRATIVO', 'SUPERVISOR', 'SUPERVISOR OBRAS'],
-        {
-          titulo: `Atividade precisa ser refeita (Nota ${data.nota}/5) — Obra ${obra.codigo}`,
-          mensagem: `${nomeCliente} avaliou a atividade "${atividade.descricao}" com nota ${data.nota}/5.${motivoTxt} Verifique a obra e oriente o retrabalho.`,
-          link: `/obras/${obra.id}`,
-          obraId: obra.id,
-        },
-      );
+      await notificarPermissoes(this.prisma, ['gerenciar_execucao'], {
+        titulo: `Atividade precisa ser refeita (Nota ${data.nota}/5) — Obra ${obra.codigo}`,
+        mensagem: `${nomeCliente} avaliou a atividade "${atividade.descricao}" com nota ${data.nota}/5.${motivoTxt} Verifique a obra e oriente o retrabalho.`,
+        link: `/obras/${obra.id}`,
+        obraId: obra.id,
+      });
     } else if (execucoesRevertidas > 0) {
       // Reavaliação positiva: informa que o retrabalho foi dispensado
       const motivoTxt = data.comentario?.trim()
         ? ` Comentário: "${data.comentario.trim()}"`
         : '';
-      await notificarPapeis(
-        this.prisma,
-        ['ADMIN', 'ADMINISTRATIVO', 'SUPERVISOR', 'SUPERVISOR OBRAS'],
-        {
-          titulo: `Retrabalho dispensado (Nota ${data.nota}/5) — Obra ${obra.codigo}`,
-          mensagem: `${nomeCliente} reavaliou a atividade "${atividade.descricao}" com nota ${data.nota}/5. A atividade voltou para CONCLUIDA.${motivoTxt}`,
-          link: `/obras/${obra.id}`,
-          obraId: obra.id,
-        },
-      );
+      await notificarPermissoes(this.prisma, ['gerenciar_execucao'], {
+        titulo: `Retrabalho dispensado (Nota ${data.nota}/5) — Obra ${obra.codigo}`,
+        mensagem: `${nomeCliente} reavaliou a atividade "${atividade.descricao}" com nota ${data.nota}/5. A atividade voltou para CONCLUIDA.${motivoTxt}`,
+        link: `/obras/${obra.id}`,
+        obraId: obra.id,
+      });
     }
 
     return atividadeAtualizada;
@@ -578,7 +571,7 @@ export class PortalService {
     });
 
     const nomeCliente = obra.user?.nome || 'Cliente';
-    await notificarPapeis(this.prisma, ['ADMIN', 'SUPERVISOR OBRAS'], {
+    await notificarPermissoes(this.prisma, ['gerenciar_execucao'], {
       titulo: `Revisão solicitada — Obra ${obra.codigo}`,
       mensagem: `${nomeCliente} solicitou revisão da atividade "${atividade.descricao}". Motivo: "${motivo.trim()}"`,
       link: `/obras/${obra.id}`,

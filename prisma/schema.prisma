@@ -404,6 +404,7 @@ model AditivoObra {
   descricao     String            @db.VarChar(500)
   valor         Decimal           @db.Decimal(12, 2)
   status        StatusAditivoObra @default(PENDENTE)
+  motivoDecisao String?           @db.VarChar(1000)
   aprovadoPorId Int?
   aprovadoEm    DateTime?
   createdAt     DateTime          @default(now())

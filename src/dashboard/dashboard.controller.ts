@@ -14,6 +14,7 @@ export class DashboardController {
   ) {}
 
   @Get('resumo')
+  @Permissions('ver_obras')
   getResumo() {
     return this.dashboardService.getResumo();
   }

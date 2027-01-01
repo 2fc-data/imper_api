@@ -22,6 +22,13 @@ export class ChecklistController {
   constructor(private readonly service: ChecklistService) {}
 
   @Get('execucao/:executucaoAtividadeId')
+  @Permissions(
+    'gerenciar_execucao',
+    'criar_execucao',
+    'iniciar_execucao',
+    'editar_execucao',
+    'concluir_execucao',
+  )
   async listarPorExecucao(
     @Param('executucaoAtividadeId') executucaoAtividadeId: string,
   ) {

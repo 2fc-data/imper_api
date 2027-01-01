@@ -262,9 +262,11 @@ describe('AtendimentoService', () => {
       );
     });
 
-    it('admin: reabre CONCLUIDO → EM_ANDAMENTO com log STATUS', async () => {
+    it('com permissão de override reabre CONCLUIDO → EM_ANDAMENTO com log STATUS', async () => {
       mockAtual({ status: 'CONCLUIDO' });
-      await service.atualizarStatus(1, 'EM_ANDAMENTO', 7, { ehAdmin: true });
+      await service.atualizarStatus(1, 'EM_ANDAMENTO', 7, {
+        podeIgnorarTransicao: true,
+      });
       expect(mockTx.atendimento.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { status: 'EM_ANDAMENTO' },
@@ -283,7 +285,9 @@ describe('AtendimentoService', () => {
     it('admin: NOVO → ORCAMENTAMENTO sem visita realizada não consulta a visita', async () => {
       mockAtual({ status: 'NOVO', visitaSolicitada: true });
       mockPrisma.visitaTecnica.findFirst.mockResolvedValue(null);
-      await service.atualizarStatus(1, 'ORCAMENTAMENTO', 7, { ehAdmin: true });
+      await service.atualizarStatus(1, 'ORCAMENTAMENTO', 7, {
+        podeIgnorarTransicao: true,
+      });
       expect(mockPrisma.visitaTecnica.findFirst).not.toHaveBeenCalled();
       expect(mockTx.atendimento.update).toHaveBeenCalledWith({
         where: { id: 1 },
@@ -291,9 +295,11 @@ describe('AtendimentoService', () => {
       });
     });
 
-    it('admin: ORCAMENTAMENTO → NOVO (retrocesso fora da cascata)', async () => {
+    it('com permissão de override permite retroceder status', async () => {
       mockAtual({ status: 'ORCAMENTAMENTO' });
-      await service.atualizarStatus(1, 'NOVO', 7, { ehAdmin: true });
+      await service.atualizarStatus(1, 'NOVO', 7, {
+        podeIgnorarTransicao: true,
+      });
       expect(mockTx.atendimento.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { status: 'NOVO' },

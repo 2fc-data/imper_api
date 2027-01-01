@@ -45,6 +45,13 @@ export class VocabularioController {
   constructor(private readonly service: VocabularioService) {}
 
   @Get('verbos')
+  @Permissions(
+    'gerenciar_catalogo',
+    'ver_financeiro',
+    'ver_obras',
+    'criar_atendimento',
+    'editar_atendimento',
+  )
   listarVerbos(@Query('q') q?: string, @Query('ativo') ativo?: string) {
     return this.service.listarTermos('verbos', {
       q,
@@ -76,6 +83,13 @@ export class VocabularioController {
   }
 
   @Get('objetos')
+  @Permissions(
+    'gerenciar_catalogo',
+    'ver_financeiro',
+    'ver_obras',
+    'criar_atendimento',
+    'editar_atendimento',
+  )
   listarObjetos(@Query('q') q?: string, @Query('ativo') ativo?: string) {
     return this.service.listarTermos('objetos', {
       q,
@@ -107,6 +121,13 @@ export class VocabularioController {
   }
 
   @Get('locais')
+  @Permissions(
+    'gerenciar_catalogo',
+    'ver_financeiro',
+    'ver_obras',
+    'criar_atendimento',
+    'editar_atendimento',
+  )
   listarLocais(@Query('q') q?: string, @Query('ativo') ativo?: string) {
     return this.service.listarTermos('locais', {
       q,
@@ -138,6 +159,13 @@ export class VocabularioController {
   }
 
   @Get('caracteristicas')
+  @Permissions(
+    'gerenciar_catalogo',
+    'ver_financeiro',
+    'ver_obras',
+    'criar_atendimento',
+    'editar_atendimento',
+  )
   listarCaracteristicas(
     @Query('q') q?: string,
     @Query('ativo') ativo?: string,
@@ -179,6 +207,13 @@ export class VocabularioController {
   }
 
   @Get('sub-servicos')
+  @Permissions(
+    'gerenciar_catalogo',
+    'ver_financeiro',
+    'ver_obras',
+    'criar_atendimento',
+    'editar_atendimento',
+  )
   listarSubServicos(
     @Query('etapaId') etapaId?: string,
     @Query('ativo') ativo?: string,

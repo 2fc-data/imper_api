@@ -16,6 +16,12 @@ import { CatalogosService } from './catalogos.service.js';
 
 @Controller('catalogos')
 @UseGuards(JwtAuthGuard)
+@Permissions(
+  'gerenciar_catalogo',
+  'gerenciar_estoque',
+  'gerenciar_equipamentos',
+  'gerenciar_epis',
+)
 export class CatalogosController {
   constructor(private readonly catalogosService: CatalogosService) {}
 

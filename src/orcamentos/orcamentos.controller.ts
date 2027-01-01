@@ -33,6 +33,7 @@ export class OrcamentosController {
   constructor(private readonly orcamentosService: OrcamentosService) {}
 
   @Get()
+  @Permissions('ver_financeiro')
   async listar(
     @Query('status') status?: StatusOrcamento,
     @Query('q') q?: string,
@@ -48,6 +49,7 @@ export class OrcamentosController {
   }
 
   @Get(':id')
+  @Permissions('ver_financeiro')
   async detalhar(@Param('id') id: string) {
     return this.orcamentosService.detalhar(Number(id));
   }

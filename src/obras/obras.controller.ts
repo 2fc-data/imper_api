@@ -45,7 +45,12 @@ import { ObrasService } from './obras.service.js';
 import { PlanejamentoService } from './planejamento.service.js';
 
 interface RequestWithUser extends Request {
-  user: { id: number; papeis?: string[]; papel?: string };
+  user: {
+    id: number;
+    papeis?: string[];
+    papel?: string;
+    permissoes?: string[];
+  };
 }
 
 @Controller('obras')
@@ -178,10 +183,11 @@ export class ObrasController {
     dto: SalvarCronogramaInput,
     @Req() req: RequestWithUser,
   ) {
-    return this.obrasService.salvarCronograma(Number(id), dto, [
-      ...(req.user.papeis ?? []),
-      ...(req.user.papel ? [req.user.papel] : []),
-    ]);
+    return this.obrasService.salvarCronograma(
+      Number(id),
+      dto,
+      req.user.permissoes ?? [],
+    );
   }
 
   @Post('atividades/:id/revisao/responder')

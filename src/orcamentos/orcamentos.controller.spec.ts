@@ -97,5 +97,27 @@ describe('OrcamentosController', () => {
       const perms = Reflect.getMetadata(PERMISSIONS_KEY, controller.enviar);
       expect(perms).toEqual(['ver_financeiro']);
     });
+
+    it('listar exige ver_financeiro', () => {
+      const perms = Reflect.getMetadata(PERMISSIONS_KEY, controller.listar);
+      expect(perms).toEqual(['ver_financeiro']);
+    });
+
+    it('detalhar exige ver_financeiro', () => {
+      const perms = Reflect.getMetadata(PERMISSIONS_KEY, controller.detalhar);
+      expect(perms).toEqual(['ver_financeiro']);
+    });
+
+    it('criar, atualizar e remover exigem ver_financeiro', () => {
+      expect(Reflect.getMetadata(PERMISSIONS_KEY, controller.criar)).toEqual([
+        'ver_financeiro',
+      ]);
+      expect(
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.atualizar),
+      ).toEqual(['ver_financeiro']);
+      expect(Reflect.getMetadata(PERMISSIONS_KEY, controller.remover)).toEqual([
+        'ver_financeiro',
+      ]);
+    });
   });
 });

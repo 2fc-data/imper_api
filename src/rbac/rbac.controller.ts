@@ -12,6 +12,7 @@ import {
 import { Permissions } from '../auth/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import type {
   AtualizarPapelDto,
@@ -76,7 +77,12 @@ export class RbacController {
     @Param('id') id: string,
     @Body(new ZodValidationPipe(definirPermissoesSchema))
     dto: DefinirPermissoesDto,
+    @CurrentUser() user: { id: number },
   ) {
-    return this.rbacService.definirPermissoes(Number(id), dto.permissoesIds);
+    return this.rbacService.definirPermissoes(
+      Number(id),
+      dto.permissoesIds,
+      user.id,
+    );
   }
 }

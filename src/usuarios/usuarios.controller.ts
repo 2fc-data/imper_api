@@ -35,16 +35,19 @@ export class UsuariosController {
   constructor(private readonly usuariosService: UsuariosService) {}
 
   @Get()
+  @Permissions('criar_usuario', 'editar_usuario', 'definir_perfil')
   async listar() {
     return this.usuariosService.listar();
   }
 
   @Get('buscar')
+  @Permissions('criar_usuario', 'editar_usuario', 'definir_perfil')
   async buscar(@Query('q') q: string) {
     return this.usuariosService.buscar(q ?? '');
   }
 
   @Get('papeis')
+  @Permissions('criar_usuario', 'editar_usuario', 'definir_perfil')
   async listarPapeis() {
     return this.usuariosService.listarPapeis();
   }
@@ -70,6 +73,7 @@ export class UsuariosController {
   }
 
   @Get('cargos')
+  @Permissions('criar_usuario', 'editar_usuario', 'definir_perfil')
   async listarCargos() {
     return this.usuariosService.listarCargos();
   }

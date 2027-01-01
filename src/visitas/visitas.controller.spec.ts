@@ -1,4 +1,6 @@
+import 'reflect-metadata';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { PERMISSIONS_KEY } from '../auth/decorators/permissions.decorator.js';
 import { VisitasController } from './visitas.controller.js';
 import { VisitasService } from './visitas.service.js';
 
@@ -66,6 +68,39 @@ describe('VisitasController', () => {
       const result = await controller.atualizar('1', dto);
       expect(result).toEqual(updated);
       expect(mockService.atualizar).toHaveBeenCalledWith(1, dto);
+    });
+  });
+
+  describe('decorator @Permissions', () => {
+    it('GET listar e detalhar aceitam atendimento ou ver_financeiro', () => {
+      const perms = [
+        'criar_atendimento',
+        'editar_atendimento',
+        'ver_financeiro',
+      ];
+      expect(Reflect.getMetadata(PERMISSIONS_KEY, controller.listar)).toEqual(
+        perms,
+      );
+      expect(Reflect.getMetadata(PERMISSIONS_KEY, controller.detalhar)).toEqual(
+        perms,
+      );
+    });
+
+    it('criar exige criar_atendimento', () => {
+      const perms = Reflect.getMetadata(PERMISSIONS_KEY, controller.criar);
+      expect(perms).toEqual(['criar_atendimento']);
+    });
+
+    it('mutações exigem editar_atendimento', () => {
+      expect(
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.atualizar),
+      ).toEqual(['editar_atendimento']);
+      expect(
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.adicionarItem),
+      ).toEqual(['editar_atendimento']);
+      expect(
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.removerItem),
+      ).toEqual(['editar_atendimento']);
     });
   });
 });

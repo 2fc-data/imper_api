@@ -34,11 +34,29 @@ export class ExecucaoController {
   constructor(private readonly service: ExecucaoService) {}
 
   @Get()
+  @Permissions(
+    'gerenciar_execucao',
+    'criar_execucao',
+    'iniciar_execucao',
+    'editar_execucao',
+  )
   listar(@Query('obraId') obraId?: string) {
     return this.service.listar(obraId ? Number(obraId) : undefined);
   }
 
+  @Get('colaboradores')
+  @Permissions('editar_execucao')
+  listarColaboradores() {
+    return this.service.listarColaboradores();
+  }
+
   @Get(':id')
+  @Permissions(
+    'gerenciar_execucao',
+    'criar_execucao',
+    'iniciar_execucao',
+    'editar_execucao',
+  )
   detalhar(@Param('id') id: string) {
     return this.service.detalhar(id);
   }

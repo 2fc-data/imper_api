@@ -28,6 +28,7 @@ export class ServicosAdminController {
   constructor(private readonly servicosAdminService: ServicosAdminService) {}
 
   @Get()
+  @Permissions('criar_servico', 'editar_servico')
   listar(@Query('q') q?: string) {
     return this.servicosAdminService.listar({ q });
   }

@@ -1,5 +1,10 @@
 /* Seed RBAC do Plano B (B1) — permissões de obras.
-   Uso: npx tsx prisma/seed-obras-rbac.ts   (idempotente: 2ª execução = mesma saída) */
+   Uso: npx tsx prisma/seed-obras-rbac.ts   (idempotente: 2ª execução = mesma saída)
+
+   Seed legado: as 5 permissões abaixo também são definidas em seed-rbac.ts
+   (fonte canônica). Este script reconcilia os vínculos apenas dessas 5
+   permissões, adicionando os papéis listados e removendo vínculos de outros
+   papéis. Papéis inexistentes (ex.: antigo ADMIN) não são mais referenciados. */
 import { PrismaClient } from '@prisma/client';
 
 const p = new PrismaClient();
@@ -32,10 +37,11 @@ const PERMISSOES = [
   },
 ];
 
-// ADMIN/ADMINISTRATIVO recebe as 5 (inclui aprovar_aditivo); SUPERVISOR/SUPERVISOR OBRAS recebe 4 (sem aprovar_aditivo)
+// Alinhado ao seed canônico (seed-rbac.ts): ADMINISTRATIVO recebe as 5
+// (inclui aprovar_aditivo); SUPERVISOR/SUPERVISOR OBRAS recebem 4 (sem
+// aprovar_aditivo); CLIENTE recebe aprovar_aditivo para aprovar pelo portal.
 const VINCULOS: Record<string, string[]> = {
   ver_obras: [
-    'ADMIN',
     'ADMINISTRATIVO',
     'SUPERVISOR',
     'SUPERVISOR OBRAS',
@@ -46,17 +52,15 @@ const VINCULOS: Record<string, string[]> = {
     'ALMOXARIFE',
     'COLABORADOR',
   ],
-  editar_obra: ['ADMIN', 'ADMINISTRATIVO', 'SUPERVISOR', 'SUPERVISOR OBRAS'],
+  editar_obra: ['ADMINISTRATIVO', 'SUPERVISOR', 'SUPERVISOR OBRAS'],
   criar_aditivo: [
-    'ADMIN',
     'ADMINISTRATIVO',
     'SUPERVISOR',
     'SUPERVISOR OBRAS',
     'FINANCEIRO',
   ],
-  aprovar_aditivo: ['ADMIN', 'ADMINISTRATIVO', 'FINANCEIRO'],
+  aprovar_aditivo: ['ADMINISTRATIVO', 'FINANCEIRO', 'CLIENTE'],
   criar_execucao: [
-    'ADMIN',
     'ADMINISTRATIVO',
     'SUPERVISOR',
     'SUPERVISOR OBRAS',
@@ -76,6 +80,7 @@ async function main() {
     const papeis = await p.papelRbac.findMany({
       where: { nome: { in: VINCULOS[perm.chave] } },
     });
+    const desejados = papeis.map((papel) => papel.id);
     for (const papel of papeis) {
       await p.papelPermissao.upsert({
         where: {
@@ -86,11 +91,20 @@ async function main() {
       });
       vinculos++;
     }
+    const removidos = await p.papelPermissao.deleteMany({
+      where: {
+        permissaoId: registro.id,
+        ...(desejados.length > 0 ? { papelId: { notIn: desejados } } : {}),
+      },
+    });
     console.log(
-      `  ${perm.chave} id=${registro.id} → ${papeis.map((x) => x.nome).join(', ')}`,
+      `  ${perm.chave} id=${registro.id} → ${papeis.map((x) => x.nome).join(', ')}` +
+        (removidos.count > 0 ? ` (${removidos.count} vínculos removidos)` : ''),
     );
   }
-  console.log(`✅ ${PERMISSOES.length} permissões, ${vinculos} vínculos papel↔permissão.`);
+  console.log(
+    `✅ ${PERMISSOES.length} permissões, ${vinculos} vínculos papel↔permissão.`,
+  );
 }
 
 main()

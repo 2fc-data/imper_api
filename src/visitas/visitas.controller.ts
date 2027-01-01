@@ -34,6 +34,7 @@ export class VisitasController {
   }
 
   @Get()
+  @Permissions('criar_atendimento', 'editar_atendimento', 'ver_financeiro')
   async listar(@Query('atendimentoId') atendimentoId?: string) {
     return this.visitasService.listar(
       atendimentoId !== undefined
@@ -52,6 +53,7 @@ export class VisitasController {
   }
 
   @Get(':id')
+  @Permissions('criar_atendimento', 'editar_atendimento', 'ver_financeiro')
   async detalhar(@Param('id') id: string) {
     return this.visitasService.detalhar(Number(id));
   }

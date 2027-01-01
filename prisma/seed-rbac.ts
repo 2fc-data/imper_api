@@ -2,6 +2,11 @@
  * Seed RBAC completo — papéis, permissões e atribuição aos usuários dev.
  * Idempotente: pode ser rodado múltiplas vezes sem duplicar registros.
  *
+ * Reconciliação: para os papéis definidos em PAPEL_PERMISSOES, os vínculos
+ * papel↔permissão são sincronizados (adiciona os do seed e remove sobras);
+ * papéis criados pela UI `/rbac` não são tocados. Para os usuários dev, o
+ * papel do seed é adicionado sem remover outros papéis já atribuídos.
+ *
  * Uso: npx tsx prisma/seed-rbac.ts
  */
 import { PrismaClient } from '@prisma/client';
@@ -25,11 +30,6 @@ const PERMISSOES = [
   {
     chave: 'ver_financeiro',
     descricao: 'Ver dados financeiros',
-    categoria: 'financeiro',
-  },
-  {
-    chave: 'aprovar_compra',
-    descricao: 'Aprovar compras',
     categoria: 'financeiro',
   },
   {
@@ -199,55 +199,41 @@ const PERMISSOES = [
 ];
 
 // ── Mapeamento papel → permissões concedidas ────────────────────────────────
+// SUPERVISOR e SUPERVISOR OBRAS são papéis-espelho (mesmo conjunto de
+// permissões), mantidos por compatibilidade com usuários/dados existentes.
+// A lista é definida uma única vez para garantir que não divirjam.
+const PERMISSOES_SUPERVISOR = [
+  // Obras & Execução
+  'ver_obras',
+  'editar_obra',
+  'criar_aditivo',
+  'criar_execucao',
+  'editar_execucao',
+  'iniciar_execucao',
+  'concluir_execucao',
+  'gerenciar_execucao',
+  // Insumos & Materiais
+  'separar_item',
+  'gerenciar_equipamentos',
+  'gerenciar_epis',
+  // Atendimentos (vistorias técnicas em campo)
+  'criar_atendimento',
+  'editar_atendimento',
+  // Frota
+  'visualizar_frota',
+  'registrar_km_frota',
+  // Catálogo
+  'gerenciar_catalogo',
+];
+
 const PAPEL_PERMISSOES: Record<string, string[]> = {
-  ADMINISTRATIVO: PERMISSOES.map((p) => p.chave), // ADMINISTRATIVO tem tudo (todas as 37)
+  ADMINISTRATIVO: PERMISSOES.map((p) => p.chave),
 
-  'SUPERVISOR OBRAS': [
-    // Obras & Execução
-    'ver_obras',
-    'editar_obra',
-    'criar_aditivo',
-    'criar_execucao',
-    'editar_execucao',
-    'iniciar_execucao',
-    'concluir_execucao',
-    'gerenciar_execucao',
-    // Insumos & Materiais
-    'separar_item',
-    'gerenciar_equipamentos',
-    'gerenciar_epis',
-    // Atendimentos (vistorias técnicas em campo)
-    'criar_atendimento',
-    'editar_atendimento',
-    // Frota
-    'visualizar_frota',
-    'registrar_km_frota',
-    // Catálogo
-    'gerenciar_catalogo',
-  ],
-
-  SUPERVISOR: [
-    'ver_obras',
-    'editar_obra',
-    'criar_aditivo',
-    'criar_execucao',
-    'editar_execucao',
-    'iniciar_execucao',
-    'concluir_execucao',
-    'gerenciar_execucao',
-    'separar_item',
-    'gerenciar_equipamentos',
-    'gerenciar_epis',
-    'criar_atendimento',
-    'editar_atendimento',
-    'visualizar_frota',
-    'registrar_km_frota',
-    'gerenciar_catalogo',
-  ],
+  'SUPERVISOR OBRAS': PERMISSOES_SUPERVISOR,
+  SUPERVISOR: PERMISSOES_SUPERVISOR,
 
   FINANCEIRO: [
     'ver_financeiro',
-    'aprovar_compra',
     'aprovar_orcamento',
     'criar_lista_compras',
     'aprovar_lista_compras',
@@ -341,6 +327,8 @@ const ROTULO_PAPEL: Record<string, string> = {
 };
 
 async function main() {
+  await p.permissao.deleteMany({ where: { chave: 'aprovar_compra' } });
+
   console.log('=== Seed RBAC completo ===\n');
 
   // 1. Upsert permissões
@@ -371,17 +359,34 @@ async function main() {
     });
     papelMap[nomePapel] = papel.id;
 
-    // Vincular permissões
+    // Reconcilia permissões do papel: adiciona as do seed e remove sobras
+    const desejadas = new Set<number>();
     for (const chave of permChaves) {
       const permissaoId = permMap[chave];
-      if (!permissaoId) continue;
+      if (!permissaoId) {
+        throw new Error(
+          `Permissão desconhecida no seed: ${chave} (papel ${nomePapel})`,
+        );
+      }
+      desejadas.add(permissaoId);
       await p.papelPermissao.upsert({
         where: { papelId_permissaoId: { papelId: papel.id, permissaoId } },
         create: { papelId: papel.id, permissaoId },
         update: {},
       });
     }
-    console.log(`  ${nomePapel}: ${permChaves.length} permissões`);
+    const removidas = await p.papelPermissao.deleteMany({
+      where: {
+        papelId: papel.id,
+        ...(desejadas.size > 0
+          ? { permissaoId: { notIn: [...desejadas] } }
+          : {}),
+      },
+    });
+    console.log(
+      `  ${nomePapel}: ${permChaves.length} permissões` +
+        (removidas.count > 0 ? ` (${removidas.count} removidas)` : ''),
+    );
   }
 
   // 3. Atribuir papéis aos usuários dev
@@ -398,9 +403,12 @@ async function main() {
       console.log(`  ⚠️  Papel ${nomePapel} não encontrado, pulando ${email}.`);
       continue;
     }
-    // Remove papéis anteriores e atribui o correto (idempotente)
-    await p.usuarioPapel.deleteMany({ where: { userId: user.id } });
-    await p.usuarioPapel.create({ data: { userId: user.id, papelId } });
+    // Adiciona o papel do seed preservando outros papéis já atribuídos
+    await p.usuarioPapel.upsert({
+      where: { userId_papelId: { userId: user.id, papelId } },
+      create: { userId: user.id, papelId },
+      update: {},
+    });
     console.log(`  ✅ ${email} → ${nomePapel}`);
     atribuidos++;
   }

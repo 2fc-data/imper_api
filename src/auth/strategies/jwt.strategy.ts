@@ -16,7 +16,11 @@ export interface JwtPayload {
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(private readonly prisma: PrismaService) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        (req) =>
+          req?.cookies?.imper_token ||
+          ExtractJwt.fromAuthHeaderAsBearerToken()(req),
+      ]),
       ignoreExpiration: false,
       secretOrKey: config.jwtSecret,
     });

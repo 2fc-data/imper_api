@@ -18,6 +18,7 @@ type UsuarioReq = { id: number };
 
 @Controller('separacao')
 @UseGuards(JwtAuthGuard)
+@Permissions('separar_item', 'gerenciar_estoque')
 export class SeparacaoController {
   constructor(private readonly service: SeparacaoService) {}
 

@@ -22,6 +22,7 @@ export class DisponibilidadeController {
   // ---------- PADRÕES ----------
 
   @Get('padroes')
+  @Permissions('criar_atendimento', 'editar_atendimento')
   async listarPadroes(@Query('userId') userId?: string) {
     return this.service.listarPadroes(userId ? Number(userId) : undefined);
   }
@@ -59,6 +60,7 @@ export class DisponibilidadeController {
   // ---------- DATAS ----------
 
   @Get('datas')
+  @Permissions('criar_atendimento', 'editar_atendimento')
   async listarDatas(
     @Query('userId') userId?: string,
     @Query('mes') mes?: string,
@@ -105,6 +107,7 @@ export class DisponibilidadeController {
   // ---------- SLOTS ----------
 
   @Get('slots')
+  @Permissions('criar_atendimento', 'editar_atendimento')
   async gerarSlots(
     @Query('mes') mes: string,
     @Query('ano') ano: string,

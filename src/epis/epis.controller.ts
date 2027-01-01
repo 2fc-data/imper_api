@@ -19,6 +19,7 @@ import {
 
 @Controller('epis')
 @UseGuards(JwtAuthGuard)
+@Permissions('gerenciar_epis', 'gerenciar_estoque', 'criar_lista_compras')
 export class EpisController {
   constructor(private readonly episService: EpisService) {}
 
@@ -69,6 +70,14 @@ export class EpisController {
   }
 
   @Get('lookups/colaboradores')
+  @Permissions(
+    'gerenciar_epis',
+    'gerenciar_estoque',
+    'criar_lista_compras',
+    'visualizar_frota',
+    'registrar_km_frota',
+    'gerenciar_frota',
+  )
   async listarColaboradores() {
     return this.episService.listarColaboradores();
   }

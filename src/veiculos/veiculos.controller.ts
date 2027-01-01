@@ -30,19 +30,19 @@ export class VeiculosController {
   constructor(private readonly veiculosService: VeiculosService) {}
 
   @Get()
-  @Permissions('visualizar_frota', 'gerenciar_frota')
+  @Permissions('visualizar_frota', 'registrar_km_frota', 'gerenciar_frota')
   listar(@Query() query: { q?: string; statusId?: number; tipoId?: number }) {
     return this.veiculosService.listar(query);
   }
 
   @Get('lookups')
-  @Permissions('visualizar_frota', 'gerenciar_frota')
+  @Permissions('visualizar_frota', 'registrar_km_frota', 'gerenciar_frota')
   lookups() {
     return this.veiculosService.lookups();
   }
 
   @Get('analises')
-  @Permissions('visualizar_frota', 'gerenciar_frota')
+  @Permissions('visualizar_frota', 'registrar_km_frota', 'gerenciar_frota')
   analises(@Query('mes') mes?: string, @Query('ano') ano?: string) {
     return this.veiculosService.analises(
       mes ? parseInt(mes, 10) : undefined,
@@ -57,7 +57,7 @@ export class VeiculosController {
   }
 
   @Get(':id')
-  @Permissions('visualizar_frota', 'gerenciar_frota')
+  @Permissions('visualizar_frota', 'registrar_km_frota', 'gerenciar_frota')
   detalhar(@Param('id') id: string) {
     return this.veiculosService.detalhar(Number(id));
   }
